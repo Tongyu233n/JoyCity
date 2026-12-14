@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: joy-city
+  config:
+    import: optional:file:./.env[.properties]
+  datasource:
+    url: ${JOYCITY_DB_URL:jdbc:mysql://127.0.0.1:3306/joy_city?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8}
+    username: ${JOYCITY_DB_USER:root}
+    hikari:
+      connection-timeout: 5000
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      database: 0
+      timeout: 3s
+      repositories:
+        enabled: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: /api/v1
+joycity:
+  upload-dir: ${JOYCITY_UPLOAD_DIR:../uploads}
+  mock-sms: false
+  session-ttl: 2h

@@ -1,0 +1,31 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.0.6</version>
+    <relativePath/>
+  </parent>
+  <groupId>com.tongyu.joycity</groupId>
+  <artifactId>joy-city-server</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <properties>
+    <java.version>17</java.version>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <modules>
+    <module>joy-city-common</module>
+    <module>joy-city-framework</module>
+    <module>joy-city-user</module>
+    <module>joy-city-shop</module>
+    <module>joy-city-marketing</module>
+    <module>joy-city-trade</module>
+    <module>joy-city-reservation</module>
+    <module>joy-city-content</module>
+    <module>joy-city-message</module>
+    <module>joy-city-analysis</module>
+    <module>joy-city-bootstrap</module>
+  </modules>
+</project>
