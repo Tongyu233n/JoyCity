@@ -1,0 +1,84 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useCity } from '../stores/city'
+import { useDesk } from './desk'
+import { notify } from '../lib/local'
+import { defaultRules, validateRules } from '../data/membership'
+const s = useCity(),
+  d = useDesk()
+const actions = [
+  ['sign', '每日签到'],
+  ['checkin', '到店打卡'],
+  ['purchase', '核销每满 1 元'],
+] as const
+const form = ref(JSON.parse(JSON.stringify(s.db.rules)) as ReturnType<typeof defaultRules>)
+function save() {
+  if (!validateRules(form.value)) return notify('请使用非负整数，成长值门槛需从 0 依次递增')
+  s.db.rules = JSON.parse(JSON.stringify(form.value))
+  d.log('更新会员等级与积分规则')
+  notify('已保存，历史积分不变')
+}
+</script>
+<template>
+  <form class="stack" @submit.prevent="save">
+    <section class="panel stack">
+      <h2>积分规则</h2>
+      <p class="muted">仅影响保存后的签到、打卡和核销。成长值用于判断等级，消费积分时成长值保持不变。</p>
+      <div class="tiles">
+        <section class="list" v-for="[id, label] of actions" :key="id">
+          <h3>{{ label }}</h3>
+          <label class="field"
+            >获得积分<input
+              class="input"
+              type="number"
+              min="0"
+              max="99999"
+              v-model.number="form[id].points"
+              required
+          /></label>
+          <label class="field"
+            >获得成长值<input
+              class="input"
+              type="number"
+              min="0"
+              max="99999"
+              v-model.number="form[id].growth"
+              required
+          /></label>
+        </section>
+      </div>
+    </section>
+    <section class="panel stack">
+      <h2>会员等级</h2>
+      <div class="tiles">
+        <section class="list" v-for="(item, i) of form.levels" :key="i">
+          <label class="field"
+            >等级名称<input class="input" v-model.trim="item.name" maxlength="20" required
+          /></label>
+          <label class="field"
+            >所需成长值<input
+              class="input"
+              type="number"
+              min="0"
+              max="99999"
+              v-model.number="item.min"
+              :readonly="i === 0"
+              required
+          /></label>
+          <label class="field"
+            >权益说明<textarea
+              class="input"
+              v-model.trim="item.benefits"
+              maxlength="200"
+              required
+            ></textarea>
+          </label>
+        </section>
+      </div>
+      <div class="actions">
+        <button class="primary">保存规则</button
+        ><button type="button" class="ghost" @click="form = defaultRules()">填入默认规则</button>
+      </div>
+    </section>
+  </form>
+</template>
