@@ -118,10 +118,7 @@ function finish(refund: boolean) {
         暂无相关订单<button
           class="light"
           v-if="q || filter !== '全部'"
-          @click="
-            q = ''
-            filter = '全部'
-          "
+          @click="() => { q = ''; filter = '全部' }"
         >
           清除筛选
         </button>

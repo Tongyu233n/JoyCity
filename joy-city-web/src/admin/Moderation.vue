@@ -51,10 +51,7 @@ function close(id: string, hide: boolean) {
           :key="x"
           class="pill"
           :class="{ active: tab === x }"
-          @click="
-            tab = x
-            q = ''
-          "
+          @click="() => { tab = x; q = '' }"
         >
           {{ x }}
         </button>

@@ -127,10 +127,7 @@ watch(
       ><button
         v-else
         class="light"
-        @click="
-          filter = '全部'
-          q = ''
-        "
+        @click="() => { filter = '全部'; q = '' }"
       >
         清空筛选
       </button>

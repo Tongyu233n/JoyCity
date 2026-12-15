@@ -77,10 +77,7 @@ const booking = computed(() =>
         </button>
         <button
           :aria-label="paused ? '继续轮播' : '暂停轮播'"
-          @click="
-            paused = !paused
-            reset()
-          "
+          @click="() => { paused = !paused; reset() }"
         >
           <component :is="paused ? Play : Pause" :size="14" fill="currentColor" />
         </button>

@@ -69,10 +69,7 @@ async function submit(send = false) {
         class="pill"
         :class="{ active: mode === m }"
         :disabled="busy"
-        @click="
-          mode = m
-          error = ''
-        "
+        @click="() => { mode = m; error = '' }"
       >
         {{ m }}
       </button>

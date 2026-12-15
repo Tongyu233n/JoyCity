@@ -377,10 +377,7 @@ function markAll() {
         class="between divider"
         v-for="(row, i) of breakdown"
         :key="row.prefix"
-        @click="
-          period = row.prefix
-          annual = false
-        "
+        @click="() => { period = row.prefix; annual = false }"
       >
         <span>{{ i + 1 }} 月</span
         ><small>实付 {{ money(row.totals.paid) }} · 退款 {{ money(row.totals.refunded) }}</small

@@ -34,10 +34,7 @@ function reply() {
           <b class="accent">{{ '★'.repeat(review.rating) }} {{ review.rating }} 分</b
           ><button
             class="light"
-            @click="
-              edit = review.id
-              text = review.reply
-            "
+            @click="() => { edit = review.id; text = review.reply }"
           >
             {{ review.reply ? '编辑回复' : '回复评价' }}
           </button>
