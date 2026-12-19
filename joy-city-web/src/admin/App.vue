@@ -55,6 +55,7 @@ watch(
         ><component :is="t.icon" :size="18" />{{ t.label
         }}<b v-if="t.path === '/applications' && s.db.merchants.some((x) => x.status === '待审核')"
       /></RouterLink>
+      <a v-if="d.merchant" href="./#/venue-desk"><ArrowUpRight :size="18" /> 在线场馆工作台</a>
       <div class="aside-end">JoyCity · 本地演示<br />角色切换仅用于预览</div>
     </aside>
     <main class="desk-main">
