@@ -15,8 +15,5 @@ const view = defineAsyncComponent(
 )
 </script>
 <template>
-  <div v-if="preview" class="between light" style="margin-bottom: 16px; white-space: normal">
-    离线样例 · 仅保存在当前浏览器 <RouterLink :to="route.path">返回在线预约 →</RouterLink>
-  </div>
   <component :is="view" />
 </template>

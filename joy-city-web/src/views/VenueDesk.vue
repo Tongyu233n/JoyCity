@@ -175,23 +175,26 @@ async function verify() {
     <div class="between">
       <div>
         <h1>场馆工作台</h1>
-        <p class="muted">按开场日期统计 · 北京时间 · 模拟交易</p>
+        <p class="muted">按开场日期统计 · 北京时间</p>
       </div>
       <div class="actions">
         <RouterLink class="ghost" to="/venues">用户选场页</RouterLink>
         <button v-if="playground" :disabled="busy || auth.pending" class="light" @click="init(!local)">
-          {{ local ? '退出示例身份' : '体验示例场馆' }}
+          {{ local ? '退出值班' : '进入值班台' }}
         </button>
       </div>
     </div>
     <div class="panel between" v-if="error">
-      <span role="alert" class="err">{{ error }}</span
-      ><button class="ghost" @click="shop ? load() : init()">重试</button>
+      <span role="alert" class="err">{{ error }}</span><button
+        class="ghost"
+        @click="shop ? load() : init()"
+      >
+        重试
+      </button>
     </div>
     <div v-if="!shop && !busy && !auth.pending && !error" class="empty">
       <Store :size="40" />
       <h2>{{ auth.profile ? '当前账号没有可管理的场馆' : '登录场馆经营者账号' }}</h2>
-      <p v-if="playground">点击「体验示例场馆」，可管理四座城市的示例球馆。操作会写入本机数据库。</p>
       <RouterLink class="primary" v-if="!auth.profile" to="/login?next=/venue-desk">前往登录</RouterLink>
     </div>
     <div class="between" v-if="shop">
@@ -203,7 +206,7 @@ async function verify() {
         <button class="ghost" @click="day = p.today">今天</button>
       </div>
       <small
-        >{{ local ? '示例经营者' : '经营者' }}　<button @click="load" :disabled="loading">
+        ><button @click="load" :disabled="loading">
           <RefreshCw :size="14" /> {{ report ? clock(report.now) + ' 更新' : '刷新' }}
         </button></small
       >
@@ -211,8 +214,7 @@ async function verify() {
     <template v-if="report">
       <div class="stats">
         <div class="panel" v-for="[label, value, sub] of stats" :key="label">
-          <span>{{ label }}</span
-          ><strong>{{ value }}</strong
+          <span>{{ label }}</span><strong>{{ value }}</strong
           ><small>{{ sub }}</small>
         </div>
       </div>
@@ -238,8 +240,7 @@ async function verify() {
                   >
                 </div>
                 <div class="line">
-                  <b>{{ money(o.amount) }}</b
-                  ><span>{{ statusText[o.status] }}</span>
+                  <b>{{ money(o.amount) }}</b><span>{{ statusText[o.status] }}</span>
                 </div>
               </div>
             </div>
@@ -302,7 +303,6 @@ async function verify() {
               <p class="muted">选择场次可调整价格、放号时间或安排休场。已被占用的场次受保护。</p>
             </div>
           </div>
-          <RouterLink class="light" to="/relay">查看三人抢场演示 →</RouterLink>
         </aside>
       </div>
     </template>

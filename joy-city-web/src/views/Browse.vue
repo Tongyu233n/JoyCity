@@ -82,8 +82,7 @@ watch(
       </div>
     </div>
     <div v-if="groups" class="panel line">
-      <Users class="accent" />2 人成团 · 发起拼团后等待 30
-      分钟，逾期自动模拟退款。可在订单页模拟好友加入。
+      <Users class="accent" />2 人成团 · 发起拼团后等待 30 分钟，未成团自动退款。
     </div>
     <div class="tiles" :class="{ two: groups || r.path === '/tickets' }">
       <section v-for="x in entries" :key="x.id" class="shop panel">
@@ -102,10 +101,15 @@ watch(
         >
         <div class="between cost">
           <div>
-            <span class="price">{{ money(groups ? s.db.groupPrice : x.price) }}</span
-            ><del v-if="x.original > x.price">{{ money(x.original) }}</del>
+            <span class="price">{{ money(groups ? s.db.groupPrice : x.price) }}</span><del
+              v-if="x.original > x.price"
+              >{{ money(x.original) }}</del
+            >
           </div>
-          <RouterLink v-if="groups" class="light" :to="'/checkout/' + x.id + '?group=参团'"
+          <RouterLink
+            v-if="groups && s.openTeam(x.id)"
+            class="light"
+            :to="{ path: '/checkout/' + x.id, query: { group: '参团', leader: s.openTeam(x.id)?.id } }"
             >参与拼团</RouterLink
           >
           <RouterLink
@@ -127,7 +131,12 @@ watch(
       ><button
         v-else
         class="light"
-        @click="() => { filter = '全部'; q = '' }"
+        @click="
+          () => {
+            filter = '全部'
+            q = ''
+          }
+        "
       >
         清空筛选
       </button>
@@ -167,14 +176,15 @@ watch(
                   s.me.checked.includes(p.today + shop.id)
                     ? '今日已打卡'
                     : '到店打卡 +' + s.db.rules.checkin.points
-                }}</button
-              ><RouterLink :to="'/write?shop=' + shop.id" class="light">写探店笔记</RouterLink>
+                }}</button><RouterLink :to="'/write?shop=' + shop.id" class="light"
+                >写探店笔记</RouterLink
+              >
             </div>
           </div>
         </div>
         <section class="panel stack">
           <h2>消费评价 · {{ reviews.length }}</h2>
-          <p class="muted" v-if="!reviews.length">完成订单核销后，可以在订单详情分享消费体验。</p>
+          <p class="muted" v-if="!reviews.length">核销后可在订单详情发表评价。</p>
           <div v-for="review of reviews">
             <b class="accent">{{ '★'.repeat(review.rating) }}</b>
             <p>{{ review.content }}</p>
@@ -196,7 +206,6 @@ watch(
           >双人拼团 · {{ money(s.db.groupPrice) }}</RouterLink
         >
         <RouterLink class="between divider" to="/coupons">查看可用优惠券 <span>→</span></RouterLink>
-        <small>演示门店与价格，不产生真实交易。</small>
       </div>
     </div>
   </template>

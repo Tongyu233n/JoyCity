@@ -40,7 +40,7 @@ function finish(refund: boolean) {
   if (refund) {
     if (
       !['待核销', '拼团中'].includes(order.status) ||
-      !window.confirm('确认模拟退款 ' + money(order.amount) + '？')
+      !window.confirm('确认退款 ' + money(order.amount) + '？')
     )
       return
   } else if (order.status !== '待核销' || order.code !== code.value.toUpperCase())
@@ -118,7 +118,12 @@ function finish(refund: boolean) {
         暂无相关订单<button
           class="light"
           v-if="q || filter !== '全部'"
-          @click="() => { q = ''; filter = '全部' }"
+          @click="
+            () => {
+              q = ''
+              filter = '全部'
+            }
+          "
         >
           清除筛选
         </button>
@@ -150,7 +155,7 @@ function finish(refund: boolean) {
             class="ghost"
             @click="finish(true)"
           >
-            模拟退款
+            退款
           </button>
           <button
             v-if="active.status === '待核销' && active.code === code.toUpperCase()"

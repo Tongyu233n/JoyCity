@@ -21,6 +21,7 @@ export interface Order {
   slot?: string
   day?: string
   group?: '开团' | '参团'
+  leader?: string
 }
 export interface Coupon {
   id: string

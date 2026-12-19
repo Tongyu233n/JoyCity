@@ -56,13 +56,12 @@ watch(
         }}<b v-if="t.path === '/applications' && s.db.merchants.some((x) => x.status === '待审核')"
       /></RouterLink>
       <a v-if="d.merchant" href="./#/venue-desk"><ArrowUpRight :size="18" /> 在线场馆工作台</a>
-      <div class="aside-end">JoyCity · 本地演示<br />角色切换仅用于预览</div>
     </aside>
     <main class="desk-main">
       <div class="between desk-title">
         <div>
           <h1>{{ r.meta.label }}</h1>
-          <p class="muted">{{ p.city }} · 演示数据仅在本浏览器内同步</p>
+          <p class="muted">{{ p.city }}</p>
         </div>
         <select
           v-if="d.merchant && r.path !== '/merchant/slots'"

@@ -125,21 +125,11 @@ function back() {
   <main class="wrap">
     <div class="crumb" v-if="!['/', '/circle', '/search'].includes(route.path)">
       <button @click="back"><ArrowLeft :size="16" />返回</button><span>/</span>{{ route.name }}
-      <small
-        v-if="
-          ['/venues', '/bookings', '/venue-desk', '/relay'].includes(route.path) && !route.query.preview
-        "
-        >服务端预约 · 模拟交易</small
-      >
-      <small v-else-if="['/messages', '/bills'].includes(route.path) && auth.profile"
-        >在线预约与离线样例</small
-      >
-      <small v-else-if="!['/login', '/profile'].includes(route.path)">本地演示</small>
     </div>
     <RouterView :key="settings.city + (route.path === '/search' ? route.path : route.fullPath)" />
   </main>
   <footer class="wrap site-footer">
-    <span>悦享同城 · {{ settings.city }}　<small>商家、活动、天气与交易均为演示数据</small></span>
+    <span>悦享同城 · {{ settings.city }}</span>
     <div>
       <RouterLink to="/venue-desk">场馆工作台</RouterLink><RouterLink to="/apply">商家入驻</RouterLink
       ><a href="./admin.html" target="_blank" rel="noopener">管理工作台</a>
@@ -295,9 +285,6 @@ i {
 .crumb button {
   gap: 5px;
   color: var(--ink);
-}
-.crumb small {
-  margin-left: auto;
 }
 .site-footer {
   border-top: 1px solid var(--line);

@@ -27,7 +27,7 @@ function decide(id: string, ok: boolean) {
       distance: 1200,
       address: '待补充',
       hours: '09:00 – 20:00',
-      product: '门店体验套餐',
+      product: '门店精选套餐',
       price: 5000,
       original: 5000,
       description: '请在工作台补充门店信息。',
@@ -70,7 +70,7 @@ function decide(id: string, ok: boolean) {
         }}</span>
       </div>
       <p v-if="!rows.length" class="empty">
-        暂无相关申请<a class="light" href="./#/apply" target="_blank" rel="noopener">体验商家入驻</a>
+        暂无相关申请<a class="light" href="./#/apply" target="_blank" rel="noopener">申请入驻</a>
       </p>
     </div>
   </section>

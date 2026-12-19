@@ -20,11 +20,13 @@ const q = r.query
 const shop = computed(() => s.shops.find((x) => x.id === r.params.id))
 const group = q.group === '参团' || q.group === '开团' ? q.group : undefined
 const slot = q.slot ? String(q.slot) : undefined
+const leader = typeof q.leader === 'string' ? q.leader : undefined
 const visitDay = ref(String(q.day || p.today))
 const checkoutAllowed = computed(() => {
   const x = shop.value
   if (!x) return false
   if (group && (!s.db.groupOpen || s.db.groupShop !== x.id)) return false
+  if (group === '参团' && (!leader || !s.openTeam(x.id, leader))) return false
   if (x.id === 'sport')
     return !!slot && slot.split('/')[0] === visitDay.value && validSlot(slot, p.now) && !s.busy(slot)
   return !slot
@@ -45,6 +47,7 @@ function buy() {
     const id = s.create(shop.value.id, {
       coupon: coupon.value || undefined,
       group,
+      leader,
       slot,
       day: slot || shop.value.category === '景点购票' ? visitDay.value : undefined,
     })
@@ -142,7 +145,6 @@ async function copy(text: string) {
         应付 <b class="price">{{ money(due) }}</b>
       </div>
       <button class="primary" :disabled="pending" @click="buy">提交订单</button>
-      <small>仅保存在本机，演示订单不会扣款。</small>
     </aside>
   </div>
   <div v-else-if="!checkout && order" class="narrow stack">
@@ -160,8 +162,7 @@ async function copy(text: string) {
       </div>
       <div v-if="order.status === '待核销'" class="pass">
         <TicketCheck /><span>到店出示核销码</span
-        ><button @click="copy(order.code)">{{ order.code }} <Copy :size="18" /></button
-        ><small>可在商家工作台核销，或在下方模拟到店。</small>
+        ><button @click="copy(order.code)">{{ order.code }} <Copy :size="18" /></button>
       </div>
       <div class="between divider">
         <div>
@@ -178,27 +179,22 @@ async function copy(text: string) {
             class="primary"
             @click="s.update(order, order.group === '开团' ? '拼团中' : '待核销')"
           >
-            模拟支付 {{ money(order.amount) }}</button
+            立即支付 {{ money(order.amount) }}</button
           ><button class="ghost" @click="s.update(order, '已取消')">取消订单</button></template
         >
-        <button class="primary" v-if="order.status === '拼团中'" @click="s.update(order, '待核销')">
-          模拟好友加入
-        </button>
-        <button class="primary" v-if="order.status === '待核销'" @click="s.update(order, '已完成')">
-          模拟到店核销
-        </button>
+        <RouterLink class="light" v-if="order.status === '拼团中'" to="/groups">查看拼团活动</RouterLink>
         <button
           class="ghost"
           v-if="['拼团中', '待核销'].includes(order.status)"
           @click="s.update(order, '已退款')"
         >
-          模拟退款
+          申请退款
         </button>
         <RouterLink v-if="order.status === '已完成'" class="light" to="/bills">查看账单</RouterLink>
       </div>
     </section>
     <form class="panel stack" v-if="order.status === '已完成' && !reviewed" @submit.prevent="review">
-      <h2>分享消费体验</h2>
+      <h2>发表评价</h2>
       <select class="input" aria-label="评分" v-model.number="rating">
         <option v-for="n of 5" :value="6 - n">{{ 6 - n }} 星</option>
       </select>

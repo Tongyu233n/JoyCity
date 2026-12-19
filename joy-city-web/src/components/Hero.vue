@@ -102,7 +102,7 @@ const booking = computed(() =>
     <section class="panel calendar">
       <div class="between">
         <h3>{{ dayLabel(day) }} · {{ p.city }}</h3>
-        <small>本周日历 · 示例</small
+        <small>本周日历</small
         ><button class="expand" :aria-expanded="expanded" @click="expanded = !expanded">
           {{ expanded ? '收起日历' : '本周日历' }} <ChevronDown :size="14" />
         </button>
@@ -112,7 +112,7 @@ const booking = computed(() =>
           <span>{{ weekDay(d) }}</span>{{ d === p.today ? '今' : Number(d.slice(-2)) }}
         </button>
       </div>
-      <div class="weather" title="示例天气与空气质量">
+      <div class="weather" title="天气与空气质量">
         <CloudSun :size="21" />{{ p.place.sky }} {{ p.place.temperature }}°C
         <span>空气质量 {{ p.place.air <= 50 ? '优' : '良' }} {{ p.place.air }}</span>
       </div>
@@ -343,11 +343,6 @@ select {
   }
   .calendar h3 {
     font-size: 15px;
-  }
-  .weather:after {
-    content: '示例';
-    font-size: 10px;
-    opacity: 0.7;
   }
   .banner {
     min-height: 216px;

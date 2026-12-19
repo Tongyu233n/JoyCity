@@ -138,7 +138,6 @@ function position(i: number) {
       </div>
       <h1>{{ article.title }}</h1>
       <h3>{{ article.subtitle }}</h3>
-      <small>悦享同城 · 本地示例，非真实通知</small>
       <p class="note-text divider">{{ article.body }}</p>
       <RouterLink class="primary" v-if="article.category === '限时活动'" to="/coupons"
         ><Ticket :size="18" />进入抢券中心</RouterLink
@@ -152,12 +151,11 @@ function position(i: number) {
   </template>
   <div class="stack" v-else-if="path === '/services'">
     <h1>便民服务</h1>
-    <p class="muted">以下为功能示例，实际办理信息请以当地发布为准。</p>
     <div class="tiles two">
       <section class="panel stack" v-for="g of guides">
         <h2>{{ g[0] }}</h2>
         <p>{{ g[1] }}</p>
-        <RouterLink class="accent" :to="'/map?spot=' + g[2]">查看示意位置 →</RouterLink>
+        <RouterLink class="accent" :to="'/map?spot=' + g[2]">查看位置 →</RouterLink>
       </section>
     </div>
     <div class="actions">
@@ -205,8 +203,11 @@ function position(i: number) {
         <p>{{ shop.description }}</p>
         <div class="between">
           <button @click="toggle(s.me.favorites, shop.id)" class="ghost">
-            {{ s.me.favorites.includes(shop.id) ? '已收藏' : '收藏地点' }}</button
-          ><RouterLink class="accent" :to="'/shop/' + shop.id">查看详情 →</RouterLink>
+            {{ s.me.favorites.includes(shop.id) ? '已收藏' : '收藏地点' }}</button><RouterLink
+            class="accent"
+            :to="'/shop/' + shop.id"
+            >查看详情 →</RouterLink
+          >
         </div>
       </section>
     </div>
@@ -215,7 +216,6 @@ function position(i: number) {
   <div class="stack" v-else>
     <div class="between">
       <h1><Compass /> {{ p.city }}生活地图</h1>
-      <small>示意地图 · 不用于导航</small>
     </div>
     <div class="split">
       <div class="map">

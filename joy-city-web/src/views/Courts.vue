@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowRight, MapPin, RefreshCw, Ticket, Info } from '@lucide/vue'
+import { MapPin, RefreshCw, Ticket, Info } from '@lucide/vue'
 import {
   catalog,
   schedule,
@@ -21,7 +21,6 @@ import { alternatives } from '../lib/alternative'
 import { notify } from '../lib/local'
 import SlotGrid from '../components/SlotGrid.vue'
 import VenueDates from '../components/VenueDates.vue'
-import CourtArt from '../components/CourtArt.vue'
 
 const p = useSettings(),
   a = useAuth(),
@@ -80,7 +79,7 @@ async function init() {
       : dayKey(now.value, clock(data.now) >= '21:00' ? 1 : 0)
     shop.value =
       data.venues.find((v) => v.id === Number(route.query.shop))?.id || data.venues[0]?.id || 0
-    if (!shop.value) error.value = '该城市暂无开放场馆，请切换城市或启用本机示例数据。'
+    if (!shop.value) error.value = '该城市暂无开放场馆'
   } catch (e) {
     error.value = (e as Error).message
   }
@@ -189,8 +188,7 @@ async function submit() {
     <div v-if="error" class="panel list">
       <p role="alert">{{ error }}</p>
       <div class="actions">
-        <button class="light" @click="shop ? load() : init()">重试</button
-        ><RouterLink class="ghost" to="/venues?preview=1">打开离线样例</RouterLink>
+        <button class="light" @click="shop ? load() : init()">重试</button>
       </div>
     </div>
     <div class="split" v-if="shop">
@@ -265,10 +263,7 @@ async function submit() {
                         : '确认锁场'
             }}
           </button>
-          <small
-            ><Info :size="14" /> 锁场最多 5
-            分钟，须在开场前支付。开场前未核销可退，支付和退款均为模拟。</small
-          >
+          <small><Info :size="14" /> 锁场最多 5 分钟，须在开场前支付。开场前未核销可退。</small>
         </section>
         <section class="panel list" v-if="choices.length">
           <h3>不用等，附近时段还有场</h3>
@@ -280,12 +275,6 @@ async function submit() {
             <b class="accent">{{ money(s.price) }} →</b>
           </button>
         </section>
-        <RouterLink class="trial" v-if="list?.playground" to="/relay"
-          ><CourtArt />
-          <h3>没抢到，怎么递补？</h3>
-          <span>三人抢场演示 <ArrowRight :size="16" /></span
-        ></RouterLink>
-        <RouterLink to="/venues?preview=1" class="muted">查看浏览器离线样例 →</RouterLink>
       </div>
     </div>
     <p v-else-if="!error" class="empty">正在加载场馆…</p>
@@ -305,29 +294,6 @@ async function submit() {
 small b {
   color: var(--ok);
   font-size: 16px;
-}
-.trial {
-  border-radius: 18px;
-  background: linear-gradient(115deg, #133f39, #1d6657);
-  padding: 24px 18px;
-  color: white;
-  position: relative;
-  overflow: hidden;
-}
-.trial span {
-  font-size: 13px;
-  color: #c7f4df;
-  display: block;
-  margin-top: 9px;
-}
-.trial > svg {
-  position: absolute;
-  right: -3%;
-  width: 45%;
-  bottom: 5%;
-}
-.trial:hover {
-  color: #ffdb9f;
 }
 @media (max-width: 760px) {
   .grid-panel {

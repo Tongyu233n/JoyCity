@@ -25,7 +25,7 @@ type Claim = {
   status: '排队中' | '领取成功' | '领取失败'
   reason?: string
 }
-type Purchase = { coupon?: string; slot?: string; day?: string; group?: Order['group'] }
+type Purchase = { coupon?: string; slot?: string; day?: string; group?: Order['group']; leader?: string }
 type Notice = { id: string; title: string; body: string; path: string; time: number; read: boolean }
 type Review = { id: string; order: string; shop: string; rating: number; content: string; reply: string }
 type Comment = {
@@ -56,7 +56,7 @@ function customer(city: City) {
     checked: [] as string[],
     wallet: [] as Wallet[],
     signs: [] as string[],
-    ledger: [{ id: 'welcome', time: Date.now(), delta: 120, reason: '新用户体验积分' }] as Entry[],
+    ledger: [{ id: 'welcome', time: Date.now(), delta: 120, reason: '新用户积分' }] as Entry[],
     inbox: [
       {
         id: 'new',
@@ -102,6 +102,36 @@ export const useCity = defineStore('city', () => {
   const prefs = useSettings(),
     auth = useAuth()
   const cities = local<Record<string, ReturnType<typeof createCity>>>('demo', () => ({}))
+  function refreshDefaults(city: City, current: ReturnType<typeof createCity>) {
+    // Update bundled copy in existing browser storage without replacing edited articles or orders.
+    const original = articlesFor(city)
+    for (const article of current.articles) {
+      const next = original.find((item) => item.id === article.id)
+      if (!next) continue
+      if (
+        article.id === 'news' &&
+        article.body.endsWith(
+          '片区演示通知：预计 22:00 至次日 06:00 检修。\n\n这是模拟消息，用于演示区域订阅和日历提醒。实际信息请以当地供水部门公告为准。',
+        )
+      ) {
+        article.body = next.body
+        if (article.subtitle.endsWith('片区供水检修提醒')) article.subtitle = next.subtitle
+        if (article.category === '民生公告') article.category = next.category
+      }
+      if (article.id === 'friday') article.body = article.body.replace('演示期间随时开放体验。', '')
+      if (article.id === 'read') article.body = article.body.replace('活动内容和地址均为示例。', '')
+    }
+    const park = current.shops.find((x) => x.id === 'park')
+    if (park?.description === '凭预约日期和核销码体验导览。门票类型及价格仅用于演示。')
+      park.description = '按预约日期到场，凭核销码参加导览。'
+    if (park?.product === '景区漫游单人体验票') park.product = '景区漫游单人票'
+    const walk = current.shops.find((x) => x.id === 'walk')
+    if (walk?.product === '城市摄影小团体验') walk.product = '城市摄影小团'
+    for (const customer of Object.values(current.customers)) {
+      const welcome = customer.ledger.find((e) => e.id === 'welcome')
+      if (welcome?.reason === '新用户体验积分') welcome.reason = '新用户积分'
+    }
+  }
   function ensure() {
     cities.value[prefs.city] ??= createCity(prefs.city)
     const current = cities.value[prefs.city]
@@ -109,6 +139,7 @@ export const useCity = defineStore('city', () => {
     current.rules ??= defaultRules()
     current.claims ??= []
     current.queue ??= []
+    refreshDefaults(prefs.city, current)
   }
   watch([() => prefs.city, () => auth.owner, () => cities.value], ensure, {
     immediate: true,
@@ -253,6 +284,18 @@ export const useCity = defineStore('city', () => {
       '场馆提醒',
     )
   }
+  function openTeam(shop: string, id?: string) {
+    return db.value.orders.find(
+      (o) =>
+        o.group === '开团' &&
+        o.status === '拼团中' &&
+        o.owner !== auth.owner &&
+        o.shop === shop &&
+        o.expires > prefs.now &&
+        o.amount === db.value.groupPrice &&
+        (!id || o.id === id),
+    )
+  }
   function create(shopId: string, opts: Purchase = {}) {
     return placeOrder(auth.owner, shopId, opts)
   }
@@ -278,6 +321,8 @@ export const useCity = defineStore('city', () => {
         throw Error('场次无效或已过期')
       if (busy(slot)) throw Error('该时段已被占用，请重新选择')
     }
+    const leader = group === '参团' ? openTeam(shopId, opts.leader) : undefined
+    if (group === '参团' && !leader) throw Error('该拼团已结束，请选择其他拼团')
     const price = group ? db.value.groupPrice : shop.price
     if (!Number.isSafeInteger(price) || price <= 0 || price > shop.original)
       throw Error('当前价格有误，请重新选择')
@@ -297,12 +342,13 @@ export const useCity = defineStore('city', () => {
         slot,
         day,
         group,
+        leader: leader?.id,
         coupon: coupon?.id,
         status: '待支付',
         created: now,
         expires: slot
           ? Math.min(now + 300000, at(slot.split('/')[0], Number(slot.split('/')[2])))
-          : now + 900000,
+          : Math.min(now + 900000, leader?.expires ?? Infinity),
         code: id.replaceAll('-', '').slice(0, 10).toUpperCase(),
       }
     if (coupon) coupon.order = id
@@ -315,6 +361,21 @@ export const useCity = defineStore('city', () => {
     if ((o.status === '待支付' || o.status === '拼团中') && o.expires <= now)
       next = o.status === '待支付' ? '已取消' : '已退款'
     if (o.status === '待支付' && (next === '待核销' || next === '拼团中')) {
+      if (o.group === '参团') {
+        const leader = o.leader && db.value.orders.find((item) => item.id === o.leader)
+        if (
+          !leader ||
+          leader.owner === o.owner ||
+          leader.status !== '拼团中' ||
+          leader.expires <= now ||
+          leader.shop !== o.shop ||
+          leader.amount !== o.amount
+        ) {
+          update(o, '已取消')
+          return notify('该拼团已结束，订单已取消')
+        }
+        update(leader, '待核销')
+      }
       o.paid = now
       if (next === '拼团中') o.expires = now + 1800000
     }
@@ -343,7 +404,7 @@ export const useCity = defineStore('city', () => {
       for (const reminder of person.reminders.slice()) {
         const batch = db.value.coupons.find((c) => c.id === reminder)
         if (!batch || batch.paused || !batch.stock) continue
-        // A reminder for an always-open sample batch fires at the next Friday event.
+        // A reminder for an always-open batch fires at the next Friday event.
         const now = prefs.now
         const friday = new Date(at(prefs.today, 12)).getUTCDay() === 5
         if (batch.starts ? batch.starts <= now : friday && now >= at(prefs.today, 20)) {
@@ -393,6 +454,7 @@ export const useCity = defineStore('city', () => {
     busy,
     waiting,
     setSlot,
+    openTeam,
     create,
     update,
   }

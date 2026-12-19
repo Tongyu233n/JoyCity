@@ -72,7 +72,7 @@ function save() {
             :readonly="form.id === 'sport'"
         /></label>
         <label class="field"
-          >体验介绍<textarea
+          >门店介绍<textarea
             class="input"
             v-model.trim="form.description"
             required
@@ -84,7 +84,7 @@ function save() {
         <h2>在售套餐</h2>
         <Photo class="cover" :src="photo(form.picture)" :alt="form.name" />
         <label class="field"
-          >示例封面<select class="input" v-model="form.picture">
+          >门店封面<select class="input" v-model="form.picture">
             <option v-for="(label, id) in covers" :key="id" :value="id">{{ label }}</option>
           </select></label
         >

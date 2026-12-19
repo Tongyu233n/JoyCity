@@ -119,14 +119,14 @@ async function submit(send = false) {
           {{ seconds ? seconds + 's' : '获取验证码' }}
         </button>
       </div>
-      <button v-if="dev" type="button" @click="code = dev">
-        本机模拟验证码 {{ dev }} · 点击填入
-      </button></template
+      <button v-if="dev" type="button" @click="code = dev">填入验证码 {{ dev }}</button></template
     >
     <div v-if="error" class="err" role="alert">{{ error }}</div>
-    <button class="primary" :disabled="busy">{{ busy ? '请稍候…' : mode }}</button><small
-      >连接本地账户服务。未启动后端时可直接浏览演示内容。</small
-    ><RouterLink to="/" class="accent">先逛逛 →</RouterLink>
+    <button class="primary" :disabled="busy">{{ busy ? '请稍候…' : mode }}</button><RouterLink
+      to="/"
+      class="accent"
+      >先逛逛 →</RouterLink
+    >
   </form>
 </template>
 <style scoped>

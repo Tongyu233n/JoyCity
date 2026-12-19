@@ -42,7 +42,7 @@ export const useAuth = defineStore('auth', () => {
       await account.logout()
       notify('已退出登录')
     } catch {
-      notify('本地登录已清除，服务端会话可能仍有效')
+      notify('已退出当前设备')
     } finally {
       clear()
     }

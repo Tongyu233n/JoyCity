@@ -23,7 +23,7 @@ const calendar = computed(() => {
 const pending = (id: string) => s.claims.some((c) => c.batch === id && c.status === '排队中')
 const owned = (id: string) => s.me.wallet.some((c) => c.id === id)
 function reminder(id: string) {
-  notify(toggle(s.me.reminders, id) ? '已开启本地开抢提醒' : '已取消提醒')
+  notify(toggle(s.me.reminders, id) ? '已开启开抢提醒' : '已取消提醒')
 }
 </script>
 <template>
@@ -53,7 +53,7 @@ function reminder(id: string) {
     </div>
     <div class="panel member stack" v-else-if="!wallet">
       <h2>悦享星期五</h2>
-      <p>每周五 20:00 开抢 · 每批限领一次。演示期间可随时领取。</p>
+      <p>每周五 20:00 开抢 · 每批限领一次。</p>
     </div>
     <div class="tiles two" v-if="pts">
       <section class="panel stack">
@@ -87,8 +87,7 @@ function reminder(id: string) {
         <h2>会员成长</h2>
         <div class="list" v-for="level of s.db.rules.levels" :key="level.min">
           <div class="between">
-            <b>{{ level.name }}</b
-            ><span :class="{ badge: s.membership.level.min === level.min }">{{
+            <b>{{ level.name }}</b><span :class="{ badge: s.membership.level.min === level.min }">{{
               s.membership.level.min === level.min ? '当前等级' : level.min + ' 成长值'
             }}</span>
           </div>
@@ -134,8 +133,7 @@ function reminder(id: string) {
     <div class="tiles two" v-else>
       <div class="panel between coupon" v-for="c of coupons" :key="c.id">
         <div class="value">
-          <b class="price">{{ money(c.discount) }}</b
-          ><small>满 {{ money(c.threshold) }} 可用</small>
+          <b class="price">{{ money(c.discount) }}</b><small>满 {{ money(c.threshold) }} 可用</small>
         </div>
         <div class="list">
           <h3>{{ c.title }}</h3>

@@ -11,8 +11,6 @@ const r = useRoute()
 const router = useRouter()
 const path = r.path
 
-import CourtArt from '../components/CourtArt.vue'
-import { ArrowRight, CirclePlay } from '@lucide/vue'
 import Hero from '../components/Hero.vue'
 import {
   Heart,
@@ -137,17 +135,6 @@ const matches = computed(() =>
         </button>
       </div>
     </section>
-    <section class="sport-strip">
-      <CourtArt />
-      <div>
-        <h3>场地满了？试试候补</h3>
-        <span>退订自动顺延，轮到你再支付</span>
-      </div>
-      <div class="actions">
-        <RouterLink class="demo-link" to="/relay"><CirclePlay :size="18" /> 三人抢场演示</RouterLink>
-        <RouterLink class="primary" to="/venues">去订场 <ArrowRight :size="16" /></RouterLink>
-      </div>
-    </section>
   </template>
   <div class="heading" v-else-if="path === '/circle'">
     <h1>悦享圈</h1>
@@ -210,68 +197,6 @@ const matches = computed(() =>
   </div>
 </template>
 <style scoped>
-.sport-strip {
-  display: flex;
-  align-items: center;
-  background: linear-gradient(110deg, #14403b, #216657);
-  color: white;
-  gap: 20px;
-  border-radius: 18px;
-  margin-top: 16px;
-  padding: 0 26px 0 14px;
-}
-.sport-strip > svg {
-  width: 164px;
-  height: 80px;
-}
-.sport-strip span {
-  font-size: 13px;
-  color: #cee9df;
-}
-.sport-strip .actions {
-  margin-left: auto;
-  gap: 22px;
-}
-.demo-link {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-}
-.demo-link:hover {
-  color: #ffe4a0;
-}
-@media (max-width: 800px) {
-  .sport-strip > svg {
-    display: none;
-  }
-  .sport-strip {
-    padding: 15px 18px;
-  }
-  .sport-strip .actions {
-    gap: 12px;
-  }
-}
-@media (max-width: 580px) {
-  .sport-strip {
-    gap: 5px;
-    padding: 13px;
-  }
-  .sport-strip h3 {
-    font-size: 14px;
-  }
-  .sport-strip span {
-    font-size: 11px;
-  }
-  .sport-strip .primary {
-    display: none;
-  }
-  .demo-link {
-    font-size: 12px;
-    gap: 4px;
-    white-space: nowrap;
-  }
-}
 .result {
   max-width: 100%;
   white-space: normal;

@@ -32,7 +32,6 @@ const paths: [string, string, RouteRecordRaw['component']][] = [
   ['/orders/:id', '订单详情', orders],
   ['/bookings', '我的预约', () => import('./views/VenuePage.vue')],
   ['/venues', '场馆预约', () => import('./views/VenuePage.vue')],
-  ['/relay', '三人抢场演示', () => import('./views/Relay.vue')],
   ['/venue-desk', '场馆工作台', () => import('./views/VenueDesk.vue')],
   ['/coupons', '限时抢券', wallet],
   ['/wallet', '我的券包', wallet],

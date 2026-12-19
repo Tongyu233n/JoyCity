@@ -24,7 +24,7 @@ let notes=[
 ].map(([s,title,user,type,body,height],i)=>({src:photo(s),title,user,type,body,height,near:i%3!==1,follow:i%2===0,likes:[186,92,305,128,63,87,39,75][i]}))
 let tab='推荐',d=$('detail'),esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function foot(n){return '<footer><img src="'+n.src+'">'+esc(n.user)+'<em>'+(n.liked?'♥':'♡')+' '+n.likes+'</em></footer>'}
-function show(i){let n=notes[i];d.innerHTML='<article><img class="pic" src="'+n.src+'"><aside><button onclick="d.close()">×</button>'+foot(n)+'<h2>'+esc(n.title)+'</h2><p style="white-space:pre-wrap">'+esc(n.body)+'</p><p style="color:#cf582c">#长春　#'+n.type+'</p><button class="cta" id="like">'+(n.liked?'已赞':'♡ 点赞')+'</button><small>示例笔记 · 配图仅示意</small></aside></article>';$('like').onclick=()=>{n.liked=!n.liked;n.likes+=n.liked?1:-1;render();show(i)};if(!d.open)d.showModal()}
+function show(i){let n=notes[i];d.innerHTML='<article><img class="pic" src="'+n.src+'"><aside><button onclick="d.close()">×</button>'+foot(n)+'<h2>'+esc(n.title)+'</h2><p style="white-space:pre-wrap">'+esc(n.body)+'</p><p style="color:#cf582c">#长春　#'+n.type+'</p><button class="cta" id="like">'+(n.liked?'已赞':'♡ 点赞')+'</button></aside></article>';$('like').onclick=()=>{n.liked=!n.liked;n.likes+=n.liked?1:-1;render();show(i)};if(!d.open)d.showModal()}
 function render(){
 $('tabs').innerHTML='关注 推荐 附近 美食 玩乐 旅行'.split(' ').map(s=>'<button class="'+(s===tab?'on':'')+'" onclick="tab=this.textContent;render()">'+s+'</button>').join('')
 let cols=Array.from({length:innerWidth<=760?2:innerWidth<=1020?3:4},()=>''),j=0

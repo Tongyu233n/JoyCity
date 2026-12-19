@@ -101,15 +101,10 @@ body {
   background: var(--accent);
   margin-left: auto;
 }
-.desk-tag,
-.aside-end {
+.desk-tag {
   font-size: 12px;
   color: var(--muted);
   padding: 26px 14px 13px;
-}
-.aside-end {
-  margin-top: auto;
-  line-height: 2;
 }
 .desk-main {
   max-width: 1750px;

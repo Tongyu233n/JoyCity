@@ -145,7 +145,7 @@ function restock(item: Coupon) {
       <p class="muted">
         每座城市同时开放一个拼团套餐。当前{{
           other ? '由「' + other.name + '」提供' : s.db.groupOpen ? '由本店提供' : '暂无拼团'
-        }}。开团后 30 分钟内未成团自动模拟退款。
+        }}。开团后 30 分钟内未成团自动退款。
       </p>
       <div class="toolbar">
         <label class="field"

@@ -36,7 +36,7 @@ async function act(id: number, op: 'pay' | 'refund' | 'cancel' | 'leave') {
     op !== 'pay' &&
     !confirm(
       {
-        refund: '退订后场地会立即释放，确认模拟退款？',
+        refund: '退订后场地会立即释放，确认退款？',
         cancel: '确认释放场地？',
         leave: '确认退出候补？重新加入将排在队尾。',
       }[op],
@@ -89,7 +89,7 @@ async function copy(code: string) {
     <div v-if="!a.profile && !a.pending" class="empty">
       登录后查看你的预约、候补位置与入场凭证。<RouterLink to="/login?next=/bookings" class="primary"
         >登录 / 注册</RouterLink
-      ><RouterLink to="/relay" class="accent">免登录体验三人抢场 →</RouterLink>
+      >
     </div>
     <div v-else-if="v.data" class="split">
       <section class="stack">
@@ -104,11 +104,9 @@ async function copy(code: string) {
             </div>
             <button class="ghost" :disabled="busy" @click="act(w.id, 'leave')">退出候补</button>
           </div>
-          <small
-            >队首获得场地后会生成一笔待支付订单。开场或核销后排队结束，已有同时段预约将自动跳过。</small
-          >
+          <small>有空位时按顺序通知。若你已订了同时段的场地，名额会顺延给下一位。</small>
         </div>
-        <div class="bar">
+        <div v-if="v.data.orders.length" class="bar">
           <button
             v-for="name in ['全部', '待支付', '待核销', '历史']"
             class="pill"
@@ -148,7 +146,7 @@ async function copy(code: string) {
                 取消预约
               </button>
               <button class="primary" :disabled="busy || remaining(o) <= 0" @click="act(o.id, 'pay')">
-                模拟支付 {{ money(o.amount) }}
+                立即支付 {{ money(o.amount) }}
               </button>
             </div>
           </div>
@@ -164,12 +162,11 @@ async function copy(code: string) {
             </button>
           </div>
         </article>
-        <div v-if="!items.length" class="empty">
+        <div v-if="!items.length && (v.data.orders.length || !v.data.waiting.length)" class="empty">
           暂无{{ filter === '全部' ? '' : filter }}预约<RouterLink class="light" to="/venues"
             >选择场次</RouterLink
           >
         </div>
-        <small>显示最近 100 笔场馆订单，待支付与待核销置顶。支付与退款为模拟交易。</small>
       </section>
       <aside class="stack">
         <div class="panel stack">
@@ -195,7 +192,6 @@ async function copy(code: string) {
       </aside>
     </div>
     <p v-else-if="!v.error" class="empty">正在读取预约…</p>
-    <RouterLink class="muted" to="/bookings?preview=1">查看浏览器离线预约 →</RouterLink>
   </div>
 </template>
 <style scoped>

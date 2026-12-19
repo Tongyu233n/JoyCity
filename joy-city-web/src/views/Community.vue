@@ -89,7 +89,7 @@ function publish() {
   router.replace('/note/' + id)
 }
 function remove() {
-  if (!window.confirm('确认删除这篇本地笔记吗？')) return
+  if (!window.confirm('确认删除这篇笔记吗？')) return
   s.db.publications = s.db.publications.filter((x) => x.id !== r.params.id || x.owner !== a.owner)
   s.db.comments = s.db.comments.filter((x) => x.note !== r.params.id)
   for (const person of Object.values(s.db.customers)) {
@@ -121,7 +121,7 @@ function submitReport() {
     closed: false,
   })
   reporting.value = false
-  notify('已提交至本机管理工作台')
+  notify('举报已提交')
 }
 </script>
 <template>
@@ -170,11 +170,11 @@ function submitReport() {
           >
           <input type="file" accept="image/jpeg,image/png,image/webp" @change="readImage"
         /></label>
-        <small>或选用一张示例照片</small>
+        <small>选择封面</small>
         <div class="samples">
           <button
             v-for="name of choices"
-            :aria-label="'示例封面 ' + name"
+            :aria-label="'封面 ' + name"
             :class="{ picked: picture === photo(name) }"
             type="button"
             @click="picture = photo(name)"
@@ -182,9 +182,6 @@ function submitReport() {
             <Photo :src="photo(name)" :alt="name" />
           </button>
         </div>
-        <small
-          >内容仅保存在当前浏览器的本地演示区，其他使用本浏览器的人也能看到。请勿填写隐私信息。</small
-        >
         <button class="primary" :disabled="!title || !content || !picture || processing">
           <Send :size="16" />发布笔记
         </button>
@@ -283,8 +280,7 @@ function submitReport() {
       </form>
       <div class="list" v-for="c in comments" :key="c.id">
         <div class="between">
-          <b>{{ c.author }}</b
-          ><button
+          <b>{{ c.author }}</b><button
             v-if="c.owner === a.owner"
             class="muted"
             @click="s.db.comments = s.db.comments.filter((v) => v.id !== c.id)"

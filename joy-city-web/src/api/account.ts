@@ -67,8 +67,7 @@ export async function request<T>(
       window.dispatchEvent(new Event('joycity:expired'))
     }
     throw new ApiError(
-      e.response?.data?.message ||
-        (status === 429 ? '操作频繁，请稍后再试' : '服务暂不可用，请启动本地后端后重试'),
+      e.response?.data?.message || (status === 429 ? '操作频繁，请稍后再试' : '连接失败，请稍后重试'),
       status,
     )
   }

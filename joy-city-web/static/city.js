@@ -8,7 +8,7 @@ let city=localStorage.cityName||'长春',index=0,timer,paused=false,day=0
 const saved=()=>JSON.parse(localStorage.promos||'[]')
 function items(){let [park,street]=cities[city];return [
  ['悦享星期五','每周五晚 8 点开抢，最高立减 100 元','每周五 20:00 进入限时抢券，选择门店优惠券。每个账号每批限领一次，领取后可在个人中心查看。'],
- ['城市快讯',street+'片区供水检修提醒',street+'周边示例街区计划在 22:00 至次日 06:00 检修。此为界面演示，请以供水部门正式公告为准。'],
+ ['城市快讯',street+'街区漫步路线',street+'沿街的咖啡馆、书店和小吃店适合慢慢逛。'],
  ['周末去哪儿',park+' · 城市漫游指南','从'+park+'开始散步，沿途拍照，到'+street+'享用晚餐。欢迎在悦享圈分享你的周末路线。'],
  ...saved().filter(x=>x[0]===city).map(x=>x.slice(1))]}
 function art(){
@@ -45,7 +45,7 @@ function calendar(){
  for(let j=0;j<7;j++){let delta=j-(now.getDay()+6)%7,x=new Date(now.getFullYear(),now.getMonth(),now.getDate()+delta)
  if(delta===day)date=x
  week+='<button class="'+(day===delta?'selected':'')+'" onclick="day='+delta+';calendar()"><small>'+'一二三四五六日'[j]+'</small>'+(delta?x.getDate():'今')+'</button>'}
- $('calendar').innerHTML='<header><strong>'+ (date.getMonth()+1)+'月'+date.getDate()+'日 · '+city+'</strong><small>本周日历 · 数据示例</small></header><div id="week">'+week+'</div><div class="weather">☼　'+cities[city][3]+'　 空气质量 '+cities[city][4]+'</div><a href="'+link(1)+'"><b>快讯</b>'+items()[1][1]+' ›</a><button onclick="panel(3)"><b>预约</b>'+(day?'当日暂无安排':'19:00　羽毛球馆 · 2 号场')+'</button>'
+ $('calendar').innerHTML='<header><strong>'+ (date.getMonth()+1)+'月'+date.getDate()+'日 · '+city+'</strong><small>本周日历</small></header><div id="week">'+week+'</div><div class="weather">☼　'+cities[city][3]+'　 空气质量 '+cities[city][4]+'</div><a href="'+link(1)+'"><b>快讯</b>'+items()[1][1]+' ›</a><button onclick="panel(3)"><b>预约</b>'+(day?'当日暂无安排':'19:00　羽毛球馆 · 2 号场')+'</button>'
 }
 function switchCity(v){
  city=localStorage.cityName=v;$('city').value=v;$('search').placeholder='搜索'+v+'的笔记、博主'
@@ -59,12 +59,12 @@ function popup(title,body){
 }
 function panel(i){
  let [park,street,spot]=cities[city]
- let list=['附近餐厅|热门美食','独立咖啡馆|手作面包','双人套餐 · 99 元','今日 19:00 · 羽毛球馆 2 号场','星期五消费券','双人拼团','我的积分 · 120',spot+' · 门票预约','', '办事指南|服务网点','公共洗手间 · 300 m|停车场 · 500 m',park+' → '+street,park+' · 公园|'+street+' · 商圈','区域快讯|优惠提醒|预约通知','供水检修通知|今日预约提醒','我的预约|生活订阅|城市生活账单'][i].split('|')
+ let list=['附近餐厅|热门美食','独立咖啡馆|手作面包','双人套餐 · 99 元','今日 19:00 · 羽毛球馆 2 号场','星期五消费券','双人拼团','我的积分 · 120',spot+' · 门票预约','', '办事指南|服务网点','公共洗手间 · 300 m|停车场 · 500 m',park+' → '+street,park+' · 公园|'+street+' · 商圈','区域快讯|优惠提醒|预约通知','街区漫步路线|今日预约提醒','我的预约|生活订阅|城市生活账单'][i].split('|')
  if(i===0||i===1){page(false);tab='美食';render();$('tabs').scrollIntoView();return}
  let html=list.map((v,j)=>i===13?'<label class="entry"><input type="checkbox" '+(localStorage[city+j]==='on'?'checked':'')+' onchange="localStorage[city+'+j+']=this.checked?\'on\':\'off\'">'+v+'</label>':'<div class="entry">'+v+'</div>').join('')
  if(i===8||i===4||i===14)html=items().map((x,j)=>'<a class="entry" onclick="d.close()" href="'+link(j)+'">'+esc(x[0])+' · '+esc(x[1])+'</a>').join('')+(i===14?'<button class="entry" onclick="panel(3)">今日预约提醒</button>':'')
- if(i===15)html='<button class="entry" onclick="panel(3)">我的预约</button><button class="entry" onclick="panel(13)">生活订阅</button><div class="entry">本月账单 · ¥ 232</div><button class="entry" onclick="admin()">轮播管理（本地后台）</button>'
- popup(names[i]||['消息中心','个人中心'][i-14],html+'<small>'+city+' · 原型示例</small>')
+ if(i===15)html='<button class="entry" onclick="panel(3)">我的预约</button><button class="entry" onclick="panel(13)">生活订阅</button><div class="entry">本月账单 · ¥ 232</div><button class="entry" onclick="admin()">轮播管理</button>'
+ popup(names[i]||['消息中心','个人中心'][i-14],html)
 }
 function admin(){
  popup(city+' · 轮播管理','<form id="publish"><textarea required maxlength="7" placeholder="标题，最多 7 字"></textarea><textarea required maxlength="20" placeholder="摘要"></textarea><textarea required placeholder="详情正文"></textarea><button class="cta">发布到首页</button>仅保存在本浏览器</form>')
@@ -75,7 +75,7 @@ function route(){
  if(active&&city!==v)switchCity(v)
  let item=items()[i];active=active&&Array.isArray(item)
  $('story').hidden=!active;document.querySelector('main').hidden=!!active
- if(active){$('story').innerHTML='<a href="#">← 返回首页</a><h1>'+esc(item[0])+'</h1><b>'+city+' · '+esc(item[1])+'</b><p>'+esc(item[2])+'</p><small>本地演示内容</small>';scrollTo(0,0)}
+ if(active){$('story').innerHTML='<a href="#">← 返回首页</a><h1>'+esc(item[0])+'</h1><b>'+city+' · '+esc(item[1])+'</b><p>'+esc(item[2])+'</p>';scrollTo(0,0)}
 }
 function skin(ice){document.body.classList.toggle('ice',ice);$('theme').textContent=ice?'☀ 暖橙':'❄ 冰雪';localStorage.skin=ice?'ice':'orange'}
 $('theme').onclick=()=>skin(!document.body.classList.contains('ice'))

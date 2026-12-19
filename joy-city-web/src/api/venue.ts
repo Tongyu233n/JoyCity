@@ -94,13 +94,6 @@ export interface Report extends Schedule {
   netCents: number
   used: number
 }
-export interface Trial {
-  shopId: number
-  slotId: number
-  day: string
-  players: Session[]
-  operator: Session
-}
 export const when = (date: string) => timeLabel(Date.parse(date))
 export const clock = (date: string) => when(date).slice(-5)
 export const orderLink = (id?: number | null) => (id ? '/bookings?order=' + id : '/bookings')
@@ -108,12 +101,9 @@ export const catalog = (city: string) =>
   request<Catalog>('GET', '/venue/catalog?city=' + encodeURIComponent(city), undefined, false)
 export const schedule = (shop: number, day: string) =>
   request<Schedule>('GET', '/venue/schedule/' + shop + '?day=' + day, undefined, false)
-const demo = <T>(path: string) =>
-  request<T>('POST', '/venue-demo/' + path, undefined, false, { 'X-JoyCity-Demo': 'local' })
-export const trial = () => demo<Trial>('relay')
-export const operator = () => demo<Session>('operator')
+export const operator = () =>
+  request<Session>('POST', '/venue-demo/operator', undefined, false, { 'X-JoyCity-Demo': 'local' })
 
-// Passing a trial session never replaces the signed-in user's token.
 export function client(session?: Session) {
   const auth = session?.token ?? true
   const get = <T>(url: string) => request<T>('GET', url, undefined, auth)

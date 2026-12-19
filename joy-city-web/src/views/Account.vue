@@ -179,7 +179,7 @@ function apply() {
   })
   brand.value = ''
   applicant.value = ''
-  notify('已提交本地审核')
+  notify('入驻申请已提交')
 }
 function markAll() {
   if (v.unread) void v.read()
@@ -201,12 +201,10 @@ function markAll() {
         <div>
           <h1>{{ a.pending ? '读取中…' : a.profile?.nickname || '城市访客' }}</h1>
           <p class="muted">
-            {{ p.city }} ·
-            {{
-              a.profile
-                ? a.profile.phone.replace(/^(\d{3}).*(\d{3})$/, '$1****$2')
-                : '无需登录即可浏览演示'
-            }}
+            {{ p.city
+            }}<span v-if="a.profile">
+              · {{ a.profile.phone.replace(/^(\d{3}).*(\d{3})$/, '$1****$2') }}</span
+            >
           </p>
         </div>
       </div>
@@ -249,8 +247,7 @@ function markAll() {
       /></RouterLink>
     </div>
     <div class="between">
-      <small>除登录、资料及接口历史外，本页为当前城市的本地演示数据。</small
-      ><a href="./admin.html" target="_blank" rel="noopener" class="accent">商家与平台工作台 →</a>
+      <a href="./admin.html" target="_blank" rel="noopener" class="accent">商家与平台工作台 →</a>
     </div>
   </div>
   <div class="narrow stack" v-else-if="path === '/profile'">
@@ -319,11 +316,7 @@ function markAll() {
         <div class="list">
           <h3>{{ item }}</h3>
           <small>{{
-            item === '区域快讯'
-              ? '本地新增城市公告'
-              : item === '优惠活动'
-                ? '新券与活动上线'
-                : '候补时段释放'
+            item === '区域快讯' ? '城市公告' : item === '优惠活动' ? '新券与活动上线' : '候补时段释放'
           }}</small>
         </div>
         <button
@@ -344,7 +337,7 @@ function markAll() {
       </div>
       <RouterLink to="/coupons" class="accent">前往抢券中心 →</RouterLink>
     </section>
-    <small>订阅仅影响当前浏览器的演示站内信。订单状态通知始终保留。</small>
+    <small>订单状态通知始终开启。</small>
   </div>
   <div class="stack" v-else-if="path === '/saved'">
     <h1>我的收藏与关注</h1>
@@ -381,17 +374,16 @@ function markAll() {
   <div v-else-if="path === '/history'" class="stack narrow">
     <div class="between">
       <h1>浏览历史</h1>
-      <button class="ghost" @click="s.me.history = []">清空本地记录</button>
+      <button class="ghost" @click="s.me.history = []">清空浏览记录</button>
     </div>
     <RouterLink v-for="x in recent" class="panel between" :to="'/shop/' + x.id"
       >{{ x.name }}<ChevronRight
     /></RouterLink>
     <div v-if="!recent.length" class="empty">
-      暂未浏览本地门店<RouterLink class="light" to="/shops">逛逛商家</RouterLink>
+      暂无浏览记录<RouterLink class="light" to="/shops">逛逛商家</RouterLink>
     </div>
     <div v-if="a.profile" class="panel stack">
       <h2>账号访问记录</h2>
-      <small>来自服务端的真实门店记录，和上方演示记录分开保存。</small>
       <p v-if="error" class="err">{{ error }}</p>
       <p v-for="v of history">
         门店 {{ v.targetId }} · {{ v.kind === 'VIEW' ? '浏览' : '点击' }} ·
@@ -420,7 +412,7 @@ function markAll() {
     </div>
     <section class="panel stack" v-if="a.profile">
       <div class="between">
-        <h2>在线预约 · 本期净支出</h2>
+        <h2>场馆预约 · 本期净支出</h2>
         <b v-if="!ledgerError" class="price">{{ money(venueTotal) }}</b>
       </div>
       <p v-if="ledgerError" class="err">{{ ledgerError }}</p>
@@ -437,10 +429,9 @@ function markAll() {
           e.kind === 'USE' ? '到店核销' : (e.kind === 'PAY' ? '支付 ' : '退款 ') + money(e.amount)
         }}</b>
       </RouterLink>
-      <small>所有城市的场馆模拟支付和退款单独统计，按流水发生日入账。</small>
     </section>
     <section class="panel user stack">
-      <p>{{ month }} · 离线样例净支出</p>
+      <p>{{ month }} · 消费净支出</p>
       <h1>{{ money(sums.paid - sums.refunded) }}</h1>
       <div class="between">
         <span>实付 {{ money(sums.paid) }}</span
@@ -476,7 +467,6 @@ function markAll() {
   <div class="narrow stack" v-else>
     <form class="panel stack" @submit.prevent="apply">
       <h1>商家入驻</h1>
-      <p class="muted">本机演示流程，请用虚构资料填写。提交后可在平台工作台审核。</p>
       <label class="field"
         >商户名称<input class="input" required v-model.trim="applicant" maxlength="50" /></label
       ><label class="field"
