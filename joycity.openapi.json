@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "悦享同城 JoyCity",
-    "version": "1.0.0",
-    "description": "设计契约。JDK 17，Maven 模块化单体。JWT 验签后按 jti 校验 Redis 会话，退出删除会话。金额为人民币分，时间 ISO 8601，业务日按上海时区，坐标 GCJ-02。文件位于 JoyCity/uploads，返回受控 URL。抢券由 Redis Stream 异步处理，按请求号幂等，客户端轮询 claims/{id}。预约与拼团共用订单，预约锁定 5 分钟，取消或超时按候补顺序递补。支付退款仅模拟。订阅 targetId 对应区域、资讯、门店、活动或场馆门店 ID。账单按发生月统计支付和退款，节省额按已核销订单原价减实付。"
+    "version": "1.1.0",
+    "description": "标记 x-joycity-implemented=true 的操作已对接服务端，未标记者为设计稿。金额为人民币分，时间为 ISO 8601，业务日按 Asia/Shanghai。模拟支付不转账。受保护接口使用 JWT 与 Redis 会话。场馆演示仅在本机开启 joycity.venue-demo=true 后可用。"
   },
   "servers": [
     {
@@ -2493,6 +2493,79 @@
             "$ref": "#/components/responses/E500"
           }
         }
+      },
+      "post": {
+        "tags": [
+          "场馆预约"
+        ],
+        "summary": "标记本人场馆消息已读",
+        "description": "仅登录用户操作本人资源，商户操作校验门店归属",
+        "operationId": "post_messages_id_read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "x-joycity-implemented": true
       }
     },
     "/campaigns": {
@@ -3952,10 +4025,10 @@
     "/orders/{id}/pay": {
       "post": {
         "tags": [
-          "拼团与订单"
+          "场馆预约"
         ],
-        "summary": "模拟支付",
-        "description": "登录用户，私有资源仅限本人",
+        "summary": "场馆订单 · 模拟支付",
+        "description": "仅登录用户操作本人资源，商户操作校验门店归属",
         "operationId": "post_orders_byId_pay",
         "parameters": [
           {
@@ -3964,8 +4037,7 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "format": "int64",
-              "minimum": 1
+              "format": "int64"
             }
           },
           {
@@ -3974,8 +4046,8 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 64,
-              "description": "同一操作重试复用同一请求号"
+              "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+              "description": "同一用户重试同一操作时复用原请求号"
             }
           }
         ],
@@ -3992,11 +4064,10 @@
                       "example": 0
                     },
                     "message": {
-                      "type": "string",
-                      "example": "成功"
+                      "type": "string"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/orders"
+                      "$ref": "#/components/schemas/VenueReceipt"
                     }
                   },
                   "required": [
@@ -4028,17 +4099,21 @@
           },
           "500": {
             "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
           }
-        }
+        },
+        "x-joycity-implemented": true
       }
     },
     "/orders/{id}/cancel": {
       "post": {
         "tags": [
-          "拼团与订单"
+          "场馆预约"
         ],
-        "summary": "取消未支付订单并释放资源",
-        "description": "登录用户，私有资源仅限本人",
+        "summary": "场馆订单 · 取消未付订单",
+        "description": "仅登录用户操作本人资源，商户操作校验门店归属",
         "operationId": "post_orders_byId_cancel",
         "parameters": [
           {
@@ -4047,8 +4122,7 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "format": "int64",
-              "minimum": 1
+              "format": "int64"
             }
           },
           {
@@ -4057,8 +4131,8 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 64,
-              "description": "同一操作重试复用同一请求号"
+              "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+              "description": "同一用户重试同一操作时复用原请求号"
             }
           }
         ],
@@ -4075,11 +4149,10 @@
                       "example": 0
                     },
                     "message": {
-                      "type": "string",
-                      "example": "成功"
+                      "type": "string"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/orders"
+                      "$ref": "#/components/schemas/VenueReceipt"
                     }
                   },
                   "required": [
@@ -4111,17 +4184,21 @@
           },
           "500": {
             "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
           }
-        }
+        },
+        "x-joycity-implemented": true
       }
     },
     "/orders/{id}/refund": {
       "post": {
         "tags": [
-          "拼团与订单"
+          "场馆预约"
         ],
-        "summary": "模拟退款并释放未核销权益",
-        "description": "登录用户，私有资源仅限本人",
+        "summary": "场馆订单 · 开场前模拟退款",
+        "description": "仅登录用户操作本人资源，商户操作校验门店归属",
         "operationId": "post_orders_byId_refund",
         "parameters": [
           {
@@ -4130,8 +4207,7 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "format": "int64",
-              "minimum": 1
+              "format": "int64"
             }
           },
           {
@@ -4140,8 +4216,8 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 64,
-              "description": "同一操作重试复用同一请求号"
+              "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+              "description": "同一用户重试同一操作时复用原请求号"
             }
           }
         ],
@@ -4158,11 +4234,10 @@
                       "example": 0
                     },
                     "message": {
-                      "type": "string",
-                      "example": "成功"
+                      "type": "string"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/orders"
+                      "$ref": "#/components/schemas/VenueReceipt"
                     }
                   },
                   "required": [
@@ -4194,26 +4269,12 @@
           },
           "500": {
             "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
           }
         },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "reason": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "reason"
-                ]
-              }
-            }
-          }
-        }
+        "x-joycity-implemented": true
       }
     },
     "/orders/{id}/voucher": {
@@ -4521,8 +4582,8 @@
         "tags": [
           "场馆预约"
         ],
-        "summary": "锁场五分钟返回待付订单编号",
-        "description": "登录用户，私有资源仅限本人",
+        "summary": "锁场并返回待支付订单编号",
+        "description": "锁场 5 分钟或到开场时间，取较早者。建议提交所见价格（分），若已改变则返回 409。",
         "operationId": "post_slots_byId_book",
         "parameters": [
           {
@@ -4531,8 +4592,7 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "format": "int64",
-              "minimum": 1
+              "format": "int64"
             }
           },
           {
@@ -4541,8 +4601,17 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 64,
-              "description": "同一操作重试复用同一请求号"
+              "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+              "description": "同一用户重试同一操作时复用原请求号"
+            }
+          },
+          {
+            "name": "X-Expected-Price",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -4559,11 +4628,10 @@
                       "example": 0
                     },
                     "message": {
-                      "type": "string",
-                      "example": "成功"
+                      "type": "string"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/booking"
+                      "$ref": "#/components/schemas/VenueReceipt"
                     }
                   },
                   "required": [
@@ -4595,8 +4663,12 @@
           },
           "500": {
             "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
           }
-        }
+        },
+        "x-joycity-implemented": true
       }
     },
     "/bookings": {
@@ -4790,8 +4862,8 @@
         "tags": [
           "场馆预约"
         ],
-        "summary": "场次已满时加入候补",
-        "description": "登录用户，私有资源仅限本人",
+        "summary": "加入候补并返回排队记录编号",
+        "description": "仅登录用户操作本人资源，商户操作校验门店归属",
         "operationId": "post_slots_byId_wait",
         "parameters": [
           {
@@ -4800,8 +4872,7 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "format": "int64",
-              "minimum": 1
+              "format": "int64"
             }
           },
           {
@@ -4810,8 +4881,8 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 64,
-              "description": "同一操作重试复用同一请求号"
+              "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+              "description": "同一用户重试同一操作时复用原请求号"
             }
           }
         ],
@@ -4828,11 +4899,10 @@
                       "example": 0
                     },
                     "message": {
-                      "type": "string",
-                      "example": "成功"
+                      "type": "string"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/waiting"
+                      "$ref": "#/components/schemas/VenueReceipt"
                     }
                   },
                   "required": [
@@ -4864,8 +4934,12 @@
           },
           "500": {
             "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
           }
-        }
+        },
+        "x-joycity-implemented": true
       }
     },
     "/waiting": {
@@ -4971,8 +5045,8 @@
         "tags": [
           "场馆预约"
         ],
-        "summary": "退出未递补队列",
-        "description": "登录用户，私有资源仅限本人",
+        "summary": "退出候补",
+        "description": "仅登录用户操作本人资源，商户操作校验门店归属",
         "operationId": "delete_waiting_byId",
         "parameters": [
           {
@@ -4981,8 +5055,17 @@
             "required": true,
             "schema": {
               "type": "integer",
-              "format": "int64",
-              "minimum": 1
+              "format": "int64"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+              "description": "同一用户重试同一操作时复用原请求号"
             }
           }
         ],
@@ -4999,11 +5082,10 @@
                       "example": 0
                     },
                     "message": {
-                      "type": "string",
-                      "example": "成功"
+                      "type": "string"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/ok"
+                      "$ref": "#/components/schemas/VenueReceipt"
                     }
                   },
                   "required": [
@@ -5035,8 +5117,12 @@
           },
           "500": {
             "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
           }
-        }
+        },
+        "x-joycity-implemented": true
       }
     },
     "/notes": {
@@ -7460,10 +7546,10 @@
     "/merchant/verify": {
       "post": {
         "tags": [
-          "商家经营"
+          "场馆经营"
         ],
-        "summary": "到店核销",
-        "description": "已审核商家，仅本人所属门店",
+        "summary": "核销场馆凭证",
+        "description": "仅场馆经营者，开场前 30 分钟至结束前可核销一次",
         "operationId": "post_merchant_verify",
         "parameters": [
           {
@@ -7472,11 +7558,35 @@
             "required": true,
             "schema": {
               "type": "string",
-              "maxLength": 64,
-              "description": "同一操作重试复用同一请求号"
+              "pattern": "^[a-zA-Z0-9_-]{8,64}$",
+              "description": "同一用户重试同一操作时复用原请求号"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "shopId": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[a-fA-F0-9]{12}$"
+                  }
+                },
+                "required": [
+                  "shopId",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "成功",
@@ -7490,11 +7600,10 @@
                       "example": 0
                     },
                     "message": {
-                      "type": "string",
-                      "example": "成功"
+                      "type": "string"
                     },
                     "data": {
-                      "$ref": "#/components/schemas/verification"
+                      "$ref": "#/components/schemas/VenueReceipt"
                     }
                   },
                   "required": [
@@ -7526,26 +7635,12 @@
           },
           "500": {
             "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
           }
         },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "verifyCode": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "verifyCode"
-                ]
-              }
-            }
-          }
-        }
+        "x-joycity-implemented": true
       }
     },
     "/merchant/orders/{id}/refund": {
@@ -11253,6 +11348,107 @@
             }
           }
         }
+      },
+      "patch": {
+        "tags": [
+          "场馆经营"
+        ],
+        "summary": "调整场次价格、放号时间和开关",
+        "description": "仅登录用户操作本人资源，商户操作校验门店归属",
+        "operationId": "patch_merchant_slots_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "open": {
+                    "type": "boolean"
+                  },
+                  "opens": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "price": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  }
+                },
+                "required": [
+                  "open"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "x-joycity-implemented": true
       }
     },
     "/admin/regions": {
@@ -14280,6 +14476,764 @@
           }
         }
       }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "系统"
+        ],
+        "summary": "进程健康检查",
+        "description": "不探测数据库及 Redis",
+        "operationId": "get_health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        },
+                        "moduleCount": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "moduleCount"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "x-joycity-implemented": true
+      }
+    },
+    "/venue/catalog": {
+      "get": {
+        "tags": [
+          "场馆预约"
+        ],
+        "summary": "按城市查询开放场馆",
+        "description": "无需登录",
+        "operationId": "get_venue_catalog",
+        "parameters": [
+          {
+            "name": "city",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "长春"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/VenueCatalog"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "x-joycity-implemented": true
+      }
+    },
+    "/venue/schedule/{shop}": {
+      "get": {
+        "tags": [
+          "场馆预约"
+        ],
+        "summary": "查询指定日期的场次和候补人数",
+        "description": "无需登录",
+        "operationId": "get_venue_schedule_shop",
+        "parameters": [
+          {
+            "name": "shop",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/VenueSchedule"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "x-joycity-implemented": true
+      }
+    },
+    "/venue/mine": {
+      "get": {
+        "tags": [
+          "场馆预约"
+        ],
+        "summary": "我的预约、排位与消息",
+        "description": "最多 100 笔订单及 50 条通知，仅 READY 订单返回核销码",
+        "operationId": "get_venue_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/VenueMine"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "x-joycity-implemented": true
+      }
+    },
+    "/venue/ledger": {
+      "get": {
+        "tags": [
+          "场馆预约"
+        ],
+        "summary": "按年份查询本人场馆流水",
+        "description": "仅登录用户操作本人资源，商户操作校验门店归属",
+        "operationId": "get_venue_ledger",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 2000,
+              "maximum": 2100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VenueEntry"
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "x-joycity-implemented": true
+      }
+    },
+    "/venue/notices/read": {
+      "post": {
+        "tags": [
+          "场馆预约"
+        ],
+        "summary": "标记本人所有场馆消息已读",
+        "description": "仅登录用户操作本人资源，商户操作校验门店归属",
+        "operationId": "post_venue_notices_read",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "x-joycity-implemented": true
+      }
+    },
+    "/merchant/venues": {
+      "get": {
+        "tags": [
+          "场馆经营"
+        ],
+        "summary": "本人管理的场馆",
+        "description": "仅登录用户操作本人资源，商户操作校验门店归属",
+        "operationId": "get_merchant_venues",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Venue"
+                      }
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "x-joycity-implemented": true
+      }
+    },
+    "/merchant/venues/{shop}/report": {
+      "get": {
+        "tags": [
+          "场馆经营"
+        ],
+        "summary": "场馆排期与当日经营数据",
+        "description": "按场次开场日汇总，候补成交额只计已支付且未退款的递补订单，金额单位为分。",
+        "operationId": "get_merchant_venues_shop_report",
+        "parameters": [
+          {
+            "name": "shop",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/VenueReport"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "x-joycity-implemented": true
+      }
+    },
+    "/venue-demo/relay": {
+      "post": {
+        "tags": [
+          "本机体验"
+        ],
+        "summary": "创建一轮独立体验场及四个会话",
+        "description": "仅回环地址，使用本机体验开关。每轮向数据库写入新的独立场次及虚构账号。",
+        "operationId": "post_venue-demo_relay",
+        "parameters": [
+          {
+            "name": "X-JoyCity-Demo",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "local"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/VenueTrial"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "x-joycity-implemented": true
+      }
+    },
+    "/venue-demo/operator": {
+      "post": {
+        "tags": [
+          "本机体验"
+        ],
+        "summary": "获取示例场馆经营者会话",
+        "description": "仅回环地址，使用本机体验开关。不可用于真实场馆。",
+        "operationId": "post_venue-demo_operator",
+        "parameters": [
+          {
+            "name": "X-JoyCity-Demo",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "local"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "integer",
+                      "example": 0
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/session"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        },
+        "security": [],
+        "x-joycity-implemented": true
+      }
     }
   },
   "components": {
@@ -16471,6 +17425,524 @@
             "type": "string"
           }
         }
+      },
+      "Venue": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "string"
+          },
+          "sample": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "address",
+          "hours",
+          "sample"
+        ]
+      },
+      "VenueCatalog": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "playground": {
+            "type": "boolean"
+          },
+          "venues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Venue"
+            }
+          }
+        },
+        "required": [
+          "now",
+          "playground",
+          "venues"
+        ]
+      },
+      "VenueCell": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "courtId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "court": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "opens": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "price": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "FREE",
+              "UPCOMING",
+              "PAST",
+              "BLOCKED",
+              "HELD",
+              "CONFIRMED",
+              "USED"
+            ]
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "courtId",
+          "court",
+          "start",
+          "end",
+          "opens",
+          "price",
+          "state",
+          "waiting"
+        ]
+      },
+      "VenueSchedule": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "venue": {
+            "$ref": "#/components/schemas/Venue"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueCell"
+            }
+          }
+        },
+        "required": [
+          "now",
+          "venue",
+          "slots"
+        ]
+      },
+      "VenueSale": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slotId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "court": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNPAID",
+              "READY",
+              "USED",
+              "CANCELLED",
+              "REFUNDED",
+              "NO_SHOW"
+            ]
+          },
+          "offered": {
+            "type": "boolean"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "usedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "slotId",
+          "court",
+          "start",
+          "amount",
+          "status",
+          "offered",
+          "paidAt",
+          "usedAt"
+        ]
+      },
+      "VenueReport": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "venue": {
+            "$ref": "#/components/schemas/Venue"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueCell"
+            }
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueSale"
+            }
+          },
+          "cancellations": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recovered": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recoveredCents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "netCents": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "used": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "now",
+          "venue",
+          "slots",
+          "orders",
+          "cancellations",
+          "recovered",
+          "recoveredCents",
+          "netCents",
+          "used"
+        ]
+      },
+      "VenueOrder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slotId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "court": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNPAID",
+              "READY",
+              "USED",
+              "CANCELLED",
+              "REFUNDED",
+              "NO_SHOW"
+            ]
+          },
+          "offered": {
+            "type": "boolean"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "city": {
+            "type": "string"
+          },
+          "venue": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "slotId",
+          "court",
+          "start",
+          "amount",
+          "status",
+          "offered",
+          "paidAt",
+          "city",
+          "venue",
+          "end",
+          "expires",
+          "code"
+        ]
+      },
+      "VenueWait": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slotId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "venue": {
+            "type": "string"
+          },
+          "court": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "id",
+          "slotId",
+          "venue",
+          "court",
+          "start",
+          "rank"
+        ]
+      },
+      "VenueNotice": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "created",
+          "read",
+          "orderId"
+        ]
+      },
+      "VenueMine": {
+        "type": "object",
+        "properties": {
+          "now": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueOrder"
+            }
+          },
+          "waiting": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueWait"
+            }
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VenueNotice"
+            }
+          }
+        },
+        "required": [
+          "now",
+          "orders",
+          "waiting",
+          "notices"
+        ]
+      },
+      "VenueEntry": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "city": {
+            "type": "string"
+          },
+          "venue": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PAY",
+              "REFUND",
+              "USE"
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "orderId",
+          "city",
+          "venue",
+          "kind",
+          "amount",
+          "created"
+        ]
+      },
+      "VenueTrial": {
+        "type": "object",
+        "properties": {
+          "shopId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slotId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/session"
+            }
+          },
+          "operator": {
+            "$ref": "#/components/schemas/session"
+          }
+        },
+        "required": [
+          "shopId",
+          "slotId",
+          "day",
+          "players",
+          "operator"
+        ]
+      },
+      "VenueReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "replayed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "replayed"
+        ]
       }
     },
     "responses": {
@@ -16536,6 +18008,16 @@
       },
       "E500": {
         "description": "内部错误",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/error"
+            }
+          }
+        }
+      },
+      "E503": {
+        "description": "依赖服务不可用",
         "content": {
           "application/json": {
             "schema": {
