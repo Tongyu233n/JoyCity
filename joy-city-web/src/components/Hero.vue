@@ -2,6 +2,8 @@
 import { ref, computed, onUnmounted, watch } from 'vue'
 import { ArrowRight, Pause, Play, ChevronDown, CloudSun, ChevronRight } from '@lucide/vue'
 import { useSettings, cities } from '../stores/settings'
+import { useVenue } from '../stores/venue'
+import { clock, orderLink } from '../api/venue'
 import { useCity } from '../stores/city'
 import { dayKey, dayLabel, weekDay } from '../lib/date'
 import { slotLabel } from '../data/trade'
@@ -38,6 +40,15 @@ const days = computed(() =>
   Array.from({ length: 7 }, (_, i) => dayKey(p.now, i - '一二三四五六日'.indexOf(weekDay(p.today)))),
 )
 const latest = computed(() => s.news.find((n) => n.category !== '限时活动'))
+const venue = useVenue()
+const reservation = computed(() =>
+  venue.data?.orders.find(
+    (o) =>
+      o.city === p.city &&
+      dayKey(Date.parse(o.start)) === day.value &&
+      ['READY', 'UNPAID'].includes(o.status),
+  ),
+)
 const booking = computed(() =>
   s.orders.find((o) => o.slot && o.day === day.value && ['待核销', '待支付'].includes(o.status)),
 )
@@ -77,7 +88,12 @@ const booking = computed(() =>
         </button>
         <button
           :aria-label="paused ? '继续轮播' : '暂停轮播'"
-          @click="() => { paused = !paused; reset() }"
+          @click="
+            () => {
+              paused = !paused
+              reset()
+            }
+          "
         >
           <component :is="paused ? Play : Pause" :size="14" fill="currentColor" />
         </button>
@@ -93,8 +109,7 @@ const booking = computed(() =>
       </div>
       <div class="week" :class="{ open: expanded }">
         <button v-for="d of days" :class="{ selected: d === day }" @click="day = d">
-          <span>{{ weekDay(d) }}</span
-          >{{ d === p.today ? '今' : Number(d.slice(-2)) }}
+          <span>{{ weekDay(d) }}</span>{{ d === p.today ? '今' : Number(d.slice(-2)) }}
         </button>
       </div>
       <div class="weather" title="示例天气与空气质量">
@@ -106,14 +121,24 @@ const booking = computed(() =>
         ><ChevronRight :size="15"
       /></RouterLink>
       <RouterLink
-        :to="booking ? '/orders/' + booking.id : day >= p.today ? '/venues?day=' + day : '/bookings'"
+        :to="
+          reservation
+            ? orderLink(reservation.id)
+            : booking
+              ? '/orders/' + booking.id
+              : day >= p.today
+                ? '/venues?day=' + day
+                : '/bookings'
+        "
         ><b>预约</b
         ><span>{{
-          booking?.slot
-            ? slotLabel(booking.slot)
-            : day >= p.today
-              ? '当天暂无安排，去选场'
-              : '当天暂无安排'
+          reservation
+            ? clock(reservation.start) + ' ' + reservation.venue + ' · ' + reservation.court
+            : booking?.slot
+              ? slotLabel(booking.slot)
+              : day >= p.today
+                ? '当天暂无安排，去选场'
+                : '当天暂无安排'
         }}</span
         ><ChevronRight :size="15"
       /></RouterLink>

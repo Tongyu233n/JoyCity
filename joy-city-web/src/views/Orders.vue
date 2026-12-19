@@ -100,8 +100,7 @@ async function copy(text: string) {
       <div class="line product">
         <Photo :src="photo(shop.picture)" :alt="shop.name" />
         <div class="list">
-          <b>{{ shop.name }}</b
-          >{{ shop.product }}<small>{{ p.city }} · {{ shop.address }}</small>
+          <b>{{ shop.name }}</b>{{ shop.product }}<small>{{ p.city }} · {{ shop.address }}</small>
         </div>
       </div>
       <div v-if="slot" class="badge">{{ visitDay }}　{{ slotLabel(slot) }}</div>
@@ -222,7 +221,7 @@ async function copy(text: string) {
   <div class="stack" v-else>
     <div class="between">
       <h1>{{ r.name }}</h1>
-      <RouterLink class="light" :to="bookings ? '/venues' : '/bookings'">{{
+      <RouterLink class="light" :to="bookings ? '/venues?preview=1' : '/bookings'">{{
         bookings ? '场馆预约' : '我的预约'
       }}</RouterLink>
     </div>
@@ -254,14 +253,13 @@ async function copy(text: string) {
         ><small>{{ timeLabel(o.created) }}</small>
       </div>
       <div class="list">
-        <b class="price">{{ money(o.amount) }}</b
-        ><span class="accent">{{ o.status }} ›</span>
+        <b class="price">{{ money(o.amount) }}</b><span class="accent">{{ o.status }} ›</span>
       </div></RouterLink
     >
     <div class="empty" v-if="!orders.length">
       <ClipboardList />暂时没有相关记录<RouterLink
         class="primary"
-        :to="bookings ? '/venues' : '/shops'"
+        :to="bookings ? '/venues?preview=1' : '/shops'"
         >{{ bookings ? '去预约' : '去逛逛' }}</RouterLink
       >
     </div>

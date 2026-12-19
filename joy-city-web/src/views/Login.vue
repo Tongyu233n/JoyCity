@@ -51,7 +51,9 @@ async function submit(send = false) {
           ? await account.login(phone.value, password.value)
           : await account.sms(phone.value, code.value)
     await a.start(result)
-    router.replace('/me')
+    const { next, day, shop, slot } = router.currentRoute.value.query
+    if (next === '/venues') await router.replace({ path: next, query: { day, shop, slot } })
+    else await router.replace(next === '/bookings' || next === '/venue-desk' ? next : '/me')
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -69,7 +71,12 @@ async function submit(send = false) {
         class="pill"
         :class="{ active: mode === m }"
         :disabled="busy"
-        @click="() => { mode = m; error = '' }"
+        @click="
+          () => {
+            mode = m
+            error = ''
+          }
+        "
       >
         {{ m }}
       </button>
@@ -117,8 +124,8 @@ async function submit(send = false) {
       </button></template
     >
     <div v-if="error" class="err" role="alert">{{ error }}</div>
-    <button class="primary" :disabled="busy">{{ busy ? '请稍候…' : mode }}</button
-    ><small>连接本地账户服务。未启动后端时可直接浏览演示内容。</small
+    <button class="primary" :disabled="busy">{{ busy ? '请稍候…' : mode }}</button><small
+      >连接本地账户服务。未启动后端时可直接浏览演示内容。</small
     ><RouterLink to="/" class="accent">先逛逛 →</RouterLink>
   </form>
 </template>

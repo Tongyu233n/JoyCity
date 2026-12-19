@@ -18,6 +18,7 @@ import {
 } from '@lucide/vue'
 import { useSettings, cities, type City } from './stores/settings'
 import { useAuth } from './stores/auth'
+import { useVenue } from './stores/venue'
 import { useCity } from './stores/city'
 import { toast } from './lib/local'
 import Brand from './components/Brand.vue'
@@ -35,13 +36,14 @@ const links = [
   ['悦享圈', '/circle'],
   ['城市资讯', '/news'],
 ]
-const unread = computed(() => store.me.inbox.some((n) => !n.read))
+const venue = useVenue()
+const unread = computed(() => venue.unread > 0 || store.me.inbox.some((n) => !n.read))
 function search() {
   router.push({ path: '/search', query: query.value.trim() ? { q: query.value.trim() } : {} })
 }
 function choose(event: Event) {
   settings.city = (event.target as HTMLSelectElement).value as City
-  if (route.path !== '/') router.push('/')
+  if (!['/', '/venues', '/venue-desk'].includes(route.path)) router.push('/')
 }
 watch(
   () => route.fullPath,
@@ -113,22 +115,33 @@ function back() {
       </div>
     </div>
     <nav v-if="drawer" class="drawer wrap" @click="drawer = false">
-      <RouterLink v-for="[label, path] of links" :key="path" :to="path">{{ label }}</RouterLink
-      ><RouterLink to="/orders">我的订单</RouterLink><RouterLink to="/subscriptions">生活订阅</RouterLink
+      <RouterLink v-for="[label, path] of links" :key="path" :to="path">{{
+        label
+      }}</RouterLink><RouterLink to="/orders">我的订单</RouterLink
+      ><RouterLink to="/subscriptions">生活订阅</RouterLink
       ><RouterLink to="/points">积分商城</RouterLink>
     </nav>
   </header>
   <main class="wrap">
     <div class="crumb" v-if="!['/', '/circle', '/search'].includes(route.path)">
       <button @click="back"><ArrowLeft :size="16" />返回</button><span>/</span>{{ route.name }}
-      <small v-if="!['/login', '/profile'].includes(route.path)">本地演示</small>
+      <small
+        v-if="
+          ['/venues', '/bookings', '/venue-desk', '/relay'].includes(route.path) && !route.query.preview
+        "
+        >服务端预约 · 模拟交易</small
+      >
+      <small v-else-if="['/messages', '/bills'].includes(route.path) && auth.profile"
+        >在线预约与离线样例</small
+      >
+      <small v-else-if="!['/login', '/profile'].includes(route.path)">本地演示</small>
     </div>
     <RouterView :key="settings.city + (route.path === '/search' ? route.path : route.fullPath)" />
   </main>
   <footer class="wrap site-footer">
     <span>悦享同城 · {{ settings.city }}　<small>商家、活动、天气与交易均为演示数据</small></span>
     <div>
-      <RouterLink to="/apply">商家入驻</RouterLink
+      <RouterLink to="/venue-desk">场馆工作台</RouterLink><RouterLink to="/apply">商家入驻</RouterLink
       ><a href="./admin.html" target="_blank" rel="noopener">管理工作台</a>
     </div>
   </footer>

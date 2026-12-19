@@ -43,7 +43,7 @@ function choose(c: number, h: number) {
         <h1><Volleyball class="accent" /> {{ venue.name }}</h1>
         <p class="muted"><MapPin :size="16" /> {{ p.city }} · {{ venue.address }}　{{ venue.hours }}</p>
       </div>
-      <RouterLink to="/bookings" class="light">我的预约 →</RouterLink>
+      <RouterLink to="/bookings?preview=1" class="light">我的预约 →</RouterLink>
     </div>
     <div class="bar">
       <button

@@ -64,7 +64,7 @@ function flip(slot: string) {
   <section class="stack panel">
     <div class="between">
       <h2>{{ venue.name }} · 羽毛球</h2>
-      <a class="accent" href="./#/venues" target="_blank" rel="noopener">查看预约页 →</a>
+      <a class="accent" href="./#/venues?preview=1" target="_blank" rel="noopener">查看离线预约页 →</a>
     </div>
     <p class="muted">
       本城市仅有这一家示例场馆。点击时段开放或关闭该场次，已预约时段受保护。重新开放后，系统会按顺序替首位候补用户锁场

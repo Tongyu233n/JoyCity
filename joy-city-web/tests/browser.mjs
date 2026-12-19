@@ -33,6 +33,13 @@ function flow(title, steps) {
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url())
       if (url.origin !== base) return route.abort()
+      if (url.pathname === '/api/v1/venue/mine')
+        return route.fulfill({
+          json: {
+            code: 0,
+            data: { now: new Date().toISOString(), orders: [], waiting: [], notices: [] },
+          },
+        })
       if (url.pathname.startsWith('/api/')) {
         errors.push('Unexpected API request ' + url.pathname)
         return route.abort()
@@ -228,7 +235,7 @@ flow('取消释放优惠券、拼团成团和模拟退款', async (p) => {
 })
 
 flow('场馆关场、候补提醒、预约、取消与重复订场保护', async (p, admin) => {
-  await go(p, '/venues')
+  await go(p, '/venues?preview=1')
   await button(p, /明天/).click()
   const a = await admin('/merchant/slots')
   await button(a, /明天/).click()
@@ -327,14 +334,14 @@ flow('限时券、暂停发放、签到和积分兑换', async (p, admin) => {
 })
 flow('预约超时释放、未成团退款、跨日签到与恢复', async (p) => {
   await p.clock.install({ time: new Date('2026-12-15T09:30:00+08:00') })
-  await go(p, '/venues')
+  await go(p, '/venues?preview=1')
   await button(p, '19点1号场').click()
   await button(p, '确认场次').click()
   await button(p, '提交订单').click()
   await heading(p, '待支付')
   await p.clock.fastForward(301000)
   await heading(p, '已取消')
-  await go(p, '/venues')
+  await go(p, '/venues?preview=1')
   assert.equal(await button(p, '19点1号场').innerText(), '¥48')
   await go(p, '/groups')
   await link(p, '我要开团').click()
@@ -372,6 +379,8 @@ flow('账号接口契约、恢复会话、个人资料、退出与 401 处理', 
     }
     assert.equal(req.headers().authorization, 'Bearer ' + session.token)
     if (expired) return route.fulfill({ status: 401, json: { code: 401, message: '登录已过期' } })
+    if (path === '/venue/mine')
+      return ok({ now: new Date().toISOString(), orders: [], waiting: [], notices: [] })
     if (path === '/me/history')
       return ok({
         items: [{ id: 1, targetId: 38, kind: 'VIEW', createdAt: '2026-10-10T07:15:00Z' }],
@@ -452,7 +461,7 @@ flow('手机、平板和桌面宽度无整页横向滚动', async (p, admin) => 
     ['/points', '积分商城'],
     ['/write', '发笔记'],
     ['/map', '生活地图'],
-    ['/venues', '场馆预约'],
+    ['/venues?preview=1', '场馆预约'],
     ['/login', '登录与注册'],
     ['/shops', '附近商家'],
     ['/shop/cafe', '商家详情'],
@@ -514,7 +523,7 @@ flow('限时抢券排队去重、刷新后结算与成长规则同步', async (p
   assert.equal((await database(p)).customers.guest.ledger[0].delta, 20)
 })
 flow('多用户按加入顺序递补，退出或释放只影响对应场次', async (p) => {
-  await go(p, '/venues')
+  await go(p, '/venues?preview=1')
   await button(p, /明天/).click()
   await button(p, '20点2号场').click()
   await button(p, '确认场次').click()
@@ -531,11 +540,11 @@ flow('多用户按加入顺序递补，退出或释放只影响对应场次', as
     )
     await go(user, '/me')
     await heading(user, '候补用户' + id)
-    await go(user, '/venues')
+    await go(user, '/venues?preview=1')
     await button(user, /明天/).click()
     await button(user, '20点2号场').click()
     await see(user, '候补中')
-    await go(user, '/bookings')
+    await go(user, '/bookings?preview=1')
     await see(user, new RegExp('第 ' + (id - 1) + ' 位'))
     waiters.push(user)
   }
