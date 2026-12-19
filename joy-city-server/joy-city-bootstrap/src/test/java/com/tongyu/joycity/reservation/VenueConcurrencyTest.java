@@ -19,12 +19,12 @@ class VenueConcurrencyTest {
     @Autowired VenueData data;
     @Autowired BookingService service;
     @Autowired VenueQueries queries;
-    private long shop;
+    private long shop, owner;
 
     @BeforeEach
     void setup() {
         assertThat(data.jdbc().queryForObject("SELECT DATABASE()",String.class)).endsWith("_test");
-        long owner = user();
+        owner = user();
         long merchant = data.insert("""
             INSERT INTO jc_merchant(owner_id,name,license_file_id,status) VALUES(?,'并发验收',0,'APPROVED')
             """,owner);
@@ -68,6 +68,23 @@ class VenueConcurrencyTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void onlyOwnerCanVerifyAPaidTicketOnce() {
+        long buyer=user(), id=slot("核销");
+        data.jdbc().update("UPDATE jc_slot SET starts_at=UTC_TIMESTAMP()+INTERVAL 15 MINUTE WHERE id=?",id);
+        long order=service.book(buyer,id,key(),6800).id();
+        service.pay(buyer,order,key());
+        String code=queries.mine(buyer).orders().get(0).code();
+        String request=key();
+        assertThatThrownBy(()->service.verify(user(),shop,code,key())).isInstanceOf(BusinessException.class);
+        assertThat(service.verify(owner,shop,code,request).replayed()).isFalse();
+        assertThat(service.verify(owner,shop,code,request).replayed()).isTrue();
+        assertThatThrownBy(()->service.verify(owner,shop,code,key())).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(()->service.release(buyer,order,true,key())).isInstanceOf(BusinessException.class);
+        assertThat(queries.mine(buyer).orders()).singleElement().matches(o->o.status().equals("USED"));
+        assertThat(data.count("SELECT COUNT(*) FROM jc_verification WHERE order_id=?",order)).isOne();
     }
 
     @Test

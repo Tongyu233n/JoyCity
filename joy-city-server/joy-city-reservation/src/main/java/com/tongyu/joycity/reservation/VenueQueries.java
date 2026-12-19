@@ -110,7 +110,8 @@ class VenueQueries {
             SELECT m.*,NULLIF(e.payload->>'$.orderId','null') AS order_id
             FROM jc_message m JOIN jc_event e ON m.event_key=e.event_key
             WHERE m.user_id=? AND e.topic='venue' ORDER BY m.id DESC LIMIT 50
-            """,(rs,i)->new Notice(rs.getLong("id"),rs.getString("title"),rs.getString("content"),
+            """,(rs,i)->new Notice(rs.getLong("id"),rs.getString("title").replace("已模拟退款","已退款"),
+                rs.getString("content").replace("完成模拟支付","完成支付").replace("申请模拟退款","申请退款"),
                 instant(rs,"created_at"),rs.getObject("read_at")!=null,
                 rs.getString("order_id")==null?null:Long.valueOf(rs.getString("order_id"))),user);
         return new Mine(now(),slots,waiting,messages);

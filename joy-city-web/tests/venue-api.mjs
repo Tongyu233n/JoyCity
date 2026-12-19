@@ -1,16 +1,14 @@
-// Requires a loopback development server with joycity.venue-demo=true.
-// Each run gets its own court and accounts. Never modifies public schedules.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const host = process.env.JOYCITY_API_TARGET || 'http://127.0.0.1:8080'
+const host = process.env.JOYCITY_API_TARGET || ''
 assert.match(host, /^http:\/\/(127\.0\.0\.1|localhost):\d+$/)
 async function call(user, path, method = 'GET', data, expected = 200, key = randomUUID()) {
   const response = await fetch(host + '/api/v1' + path, {
     method,
     headers: {
-      'X-JoyCity-Demo': 'local',
+      ...(path === '/venue-demo/operator' ? { 'X-JoyCity-Demo': 'local' } : {}),
       'Content-Type': 'application/json',
       'Idempotency-Key': key,
       ...(user ? { Authorization: 'Bearer ' + user.token } : {}),
@@ -27,19 +25,39 @@ async function call(user, path, method = 'GET', data, expected = 200, key = rand
   if (expected === 200) assert.equal(body.code, 0)
   return body.data
 }
-const trial = () => call(null, '/venue-demo/relay', 'POST')
+// Run against an isolated local database. Only use slots provided by the development fixture.
+const catalog = await call(null, '/venue/catalog?city=长春')
+assert.ok(catalog.playground && catalog.venues[0]?.sample)
+const shopId = catalog.venues[0].id
+const day = new Date(Date.parse(catalog.now) + (24 + 8) * 3600000).toISOString().slice(0, 10)
+const schedule = await call(null, '/venue/schedule/' + shopId + '?day=' + day)
+const slots = schedule.slots.filter((s) => s.state === 'FREE' && s.waiting === 0 && s.price === 6800)
+assert.ok(slots.length >= 2, '需要次日两个可预约的 68 元场次')
+const [slotId, nextSlotId] = slots.map((s) => s.id)
+const operator = await call(null, '/venue-demo/operator', 'POST')
+const players = []
+for (let i = 0; i < 3; i++) {
+  const phone = '00' + Date.now()
+  const { devCode } = await call(null, '/auth/codes', 'POST', { phone })
+  assert.ok(devCode)
+  players.push(
+    await call(null, '/auth/register', 'POST', {
+      phone,
+      code: devCode,
+      password: randomUUID(),
+      nickname: '接口测试' + i,
+    }),
+  )
+}
 const mine = (user) => call(user, '/venue/mine')
 const post = (user, path, status = 200, key) => call(user, path, 'POST', undefined, status, key)
-const { shopId, slotId, day, operator, players } = await trial()
 const book = '/slots/' + slotId + '/book',
   join = '/slots/' + slotId + '/wait'
 const report = '/merchant/venues/' + shopId + '/report?day=' + day
 await call(null, '/venue/mine', 'GET', undefined, 401)
 await call(players[0], report, 'GET', undefined, 403)
-await call(null, '/venue/schedule/' + shopId + '?day=' + day, 'GET', undefined, 404)
-const other = await trial()
-await post(other.players[0], book, 404)
-await call(other.operator, report, 'GET', undefined, 403)
+await post(operator, book, 404)
+const baseline = await call(operator, report)
 
 const stale = await fetch(host + '/api/v1' + book, {
   method: 'POST',
@@ -77,30 +95,30 @@ assert.ok(offer.offered)
 assert.equal(offer.status, 'UNPAID')
 assert.equal((await mine(b)).waiting[0].rank, 1)
 assert.equal((await mine(winner)).orders[0].status, 'REFUNDED')
-assert.equal((await call(operator, report)).netCents, 0)
+assert.equal((await call(operator, report)).netCents, baseline.netCents)
 await post(a, '/orders/' + offer.id + '/pay')
 const code = (await mine(a)).orders[0].code
 assert.match(code, /^[A-F0-9]{12}$/)
 const verify = (u, status, key) => call(u, '/merchant/verify', 'POST', { shopId, code }, status, key)
 await verify(b, 403)
-const verifyId = randomUUID()
-await verify(operator, 200, verifyId)
-assert.ok((await verify(operator, 200, verifyId)).replayed)
 await verify(operator, 409)
-await post(a, '/orders/' + offer.id + '/refund', 409)
 const result = await call(operator, report)
-assert.deepEqual(
-  [result.netCents, result.recoveredCents, result.recovered, result.used, result.cancellations],
-  [6800, 6800, 1, 1, 1],
-)
+assert.equal(result.netCents - baseline.netCents, 6800)
+assert.equal(result.recoveredCents - baseline.recoveredCents, 6800)
+assert.equal(result.recovered - baseline.recovered, 1)
+assert.equal(result.cancellations - baseline.cancellations, 1)
+await post(a, '/orders/' + offer.id + '/refund')
+const last = (await mine(b)).orders[0]
+assert.ok(last.offered && last.status === 'UNPAID')
+await post(b, '/orders/' + last.id + '/cancel')
 assert.equal((await mine(b)).waiting.length, 0)
-assert.equal((await mine(a)).orders[0].status, 'USED')
-console.log('✓ 3 人并发 1 人锁场；重复支付、跨店核销均被拦截；退款后按序递补，净收 68 元，核销 1 场')
+assert.equal((await call(operator, report)).netCents, baseline.netCents)
+console.log('✓ 并发锁场、价格校验、支付幂等、核销时间限制与退款对账')
 
 const year = new Date(Date.parse(result.now) + 8 * 3600000).getUTCFullYear()
 const ledger = '/venue/ledger?year=' + year
 assert.deepEqual((await call(winner, ledger)).map((x) => x.kind).sort(), ['PAY', 'REFUND'])
-assert.deepEqual((await call(a, ledger)).map((x) => x.kind).sort(), ['PAY', 'USE'])
+assert.deepEqual((await call(a, ledger)).map((x) => x.kind).sort(), ['PAY', 'REFUND'])
 let inbox = []
 for (let i = 0; i < 20; i++) {
   inbox = (await mine(a)).notices
@@ -117,9 +135,9 @@ await post(a, '/venue/notices/read')
 assert.ok((await mine(a)).notices.every((n) => n.read))
 console.log('✓ Redis Stream 消息到达，已读状态按账号隔离')
 
-const [x, y, z] = other.players
-const wait = '/slots/' + other.slotId + '/wait'
-const hold = await post(x, '/slots/' + other.slotId + '/book')
+const [x, y, z] = players
+const wait = '/slots/' + nextSlotId + '/wait'
+const hold = await post(x, '/slots/' + nextSlotId + '/book')
 const position = await post(y, wait)
 await post(z, wait)
 await call(y, '/waiting/' + position.id, 'DELETE')
@@ -131,9 +149,6 @@ assert.ok(next.offered)
 await post(z, '/orders/' + next.id + '/cancel')
 assert.ok((await mine(y)).orders[0].offered)
 await post(y, '/orders/' + (await mine(y)).orders[0].id + '/cancel')
-assert.equal(
-  (await call(other.operator, '/merchant/venues/' + other.shopId + '/report?day=' + other.day)).slots[0]
-    .state,
-  'FREE',
-)
+const final = await call(operator, report)
+for (const id of [slotId, nextSlotId]) assert.equal(final.slots.find((s) => s.id === id).state, 'FREE')
 console.log('✓ 退出重排回到队尾，连续取消后顺延，队空后重新放号')

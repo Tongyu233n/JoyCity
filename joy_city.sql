@@ -371,7 +371,7 @@ CREATE TABLE IF NOT EXISTS jc_payment (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY (order_id,kind)
-) ENGINE=InnoDB COMMENT='模拟支付及退款流水';
+) ENGINE=InnoDB COMMENT='支付及退款流水';
 
 CREATE TABLE IF NOT EXISTS jc_verification (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -568,7 +568,7 @@ CREATE TABLE IF NOT EXISTS jc_venue_command (
   PRIMARY KEY (user_id,request_key)
 ) ENGINE=InnoDB COMMENT='场馆写请求幂等记录';
 
--- 不在本表的门店为正常商家。独立体验场仅对本轮三个体验用户与对应经营者开放。
+-- 本机初始化的场馆在此登记。保留历史私有场馆的访问限制。
 CREATE TABLE IF NOT EXISTS jc_venue_demo (
   shop_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
   seed_key VARCHAR(64) NOT NULL,
@@ -579,4 +579,4 @@ CREATE TABLE IF NOT EXISTS jc_venue_demo (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY (seed_key),
   KEY (audience,created_at)
-) ENGINE=InnoDB COMMENT='仅本地开发环境使用的示例门店标识';
+) ENGINE=InnoDB COMMENT='本地场馆标识与访问范围';

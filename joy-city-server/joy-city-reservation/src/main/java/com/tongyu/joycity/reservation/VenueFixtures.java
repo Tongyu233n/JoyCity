@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.tongyu.joycity.reservation.VenueRules.*;
 
-/** Opt-in, fictional fixtures. Demo phones contain letters, so the normal login paths cannot issue these roles. */
 @Service
 @ConditionalOnProperty(name="joycity.venue-demo",havingValue="true")
 class VenueFixtures {
@@ -22,8 +21,6 @@ class VenueFixtures {
         this.data=data;
     }
 
-    record Round(long shopId,long slotId, LocalDate day, List<Long> players,long operator) {}
-
     private long user(String name) {
         String alias="D-"+UUID.randomUUID().toString().replace("-","").substring(0,18);
         return data.insert("INSERT INTO jc_user(phone,nickname,status,points,growth) VALUES(?,?,'ACTIVE',0,0)",
@@ -34,11 +31,11 @@ class VenueFixtures {
         long file=data.insert("INSERT INTO jc_file(owner_id,path,mime,bytes) VALUES(?,?,?,0)",
                 owner,"demo/venue/"+owner,"application/x-joycity-sample");
         return data.insert("""
-            INSERT INTO jc_merchant(owner_id,name,license_file_id,status) VALUES(?,'悦享运动 · 体验商户',?,'APPROVED')
+            INSERT INTO jc_merchant(owner_id,name,license_file_id,status) VALUES(?,'悦享运动',?,'APPROVED')
             """,owner,file);
     }
 
-    private long shop(long merchant, String city, String name, String address, String seed, List<Long> players) {
+    private long shop(long merchant, String city, String name, String address, String seed) {
         var regions=data.jdbc().queryForList(
                 "SELECT id FROM jc_region WHERE name=? AND level='CITY' ORDER BY id LIMIT 1",Long.class,city);
         long region=regions.isEmpty()?data.insert("INSERT INTO jc_region(name,level) VALUES(?,'CITY')",city):regions.get(0);
@@ -48,32 +45,8 @@ class VenueFixtures {
             INSERT INTO jc_shop(merchant_id,region_id,category_id,name,address,lng,lat,hours,avg_price,status)
             VALUES(?,?,?,?,?,0,0,'09:00 – 22:00',4800,'OPEN')
             """,merchant,region,category,name,address);
-        if (players.isEmpty()) {
-            data.jdbc().update("INSERT INTO jc_venue_demo(shop_id,seed_key,audience) VALUES(?,?,'SAMPLE')",shop,seed);
-        } else {
-            data.jdbc().update("""
-                INSERT INTO jc_venue_demo(shop_id,seed_key,audience,player_a,player_b,player_c)
-                VALUES(?,?,'PRIVATE',?,?,?)
-                """,shop,seed,players.get(0),players.get(1),players.get(2));
-        }
+        data.jdbc().update("INSERT INTO jc_venue_demo(shop_id,seed_key,audience) VALUES(?,?,'SAMPLE')",shop,seed);
         return shop;
-    }
-
-    // Every round has a private venue, operator and players. No real shop or user is repurposed.
-    @Transactional
-    public Round createRound() {
-        var players=List.of(user("小满"),user("阿川"),user("小鹿"));
-        long operator=user("值班员");
-        long shop=shop(merchant(operator),"长春","新羽运动中心 · 体验场","独立体验场，不对外售卖",
-                "trial-"+UUID.randomUUID(),players);
-        long court=data.insert("INSERT INTO jc_court(shop_id,name) VALUES(?,'1 号场')",shop);
-        var at=now();
-        // Keep the whole demonstration inside the same real check-in window as normal bookings.
-        var start=Instant.ofEpochSecond((at.getEpochSecond()/300+5)*300);
-        long slot=data.insert("""
-            INSERT INTO jc_slot(court_id,starts_at,ends_at,opens_at,price) VALUES(?,?,?,?,6800)
-            """,court,utc(start),utc(start.plusSeconds(3600)),utc(at));
-        return new Round(shop,slot,start.atZone(CITY).toLocalDate(),players,operator);
     }
 
     long sampleOperator() {
@@ -95,13 +68,17 @@ class VenueFixtures {
             SELECT s.merchant_id FROM jc_venue_demo d JOIN jc_shop s ON s.id=d.shop_id
             WHERE d.seed_key='sample-0' AND d.audience='SAMPLE'
             """,Long.class);
-        long merchant=sample.isEmpty()?merchant(user("示例球馆值班员")):sample.get(0);
+        long merchant=sample.isEmpty()?merchant(user("球馆值班员")):sample.get(0);
         LocalDate today=LocalDate.now(CITY);
         for(int i=0;i<CITIES.size();i++) {
             String seed="sample-"+i;
             var existing=data.jdbc().queryForList("SELECT shop_id FROM jc_venue_demo WHERE seed_key=?",Long.class,seed);
             long shop=existing.isEmpty()?shop(merchant,CITIES.get(i),"新羽运动中心",
-                STREETS.get(i)+" 体育公园 · 示例场馆",seed,List.of()):existing.get(0);
+                STREETS.get(i)+"体育公园",seed):existing.get(0);
+            if (!existing.isEmpty()) {
+                data.jdbc().update("UPDATE jc_shop SET address=? WHERE id=? AND address=?",
+                        STREETS.get(i)+"体育公园",shop,STREETS.get(i)+" 体育公园 · 示例场馆");
+            }
             for(int c=1;c<=4;c++) {
                 data.jdbc().update("INSERT INTO jc_court(shop_id,name) VALUES(?,?) ON DUPLICATE KEY UPDATE name=name",
                         shop,c+" 号场");

@@ -23,6 +23,6 @@ class WebAuth implements WebMvcConfigurer {
             }
         }).excludePathPatterns("/health", "/error", "/auth/codes", "/auth/register",
                 "/auth/login", "/auth/sms-login", "/venue/catalog", "/venue/schedule/*",
-                "/venue-demo/relay", "/venue-demo/operator");
+                "/venue-demo/operator");
     }
 }

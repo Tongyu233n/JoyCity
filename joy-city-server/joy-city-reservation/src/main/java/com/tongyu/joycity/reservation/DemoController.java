@@ -4,8 +4,6 @@ import com.tongyu.joycity.common.ApiResult;
 import com.tongyu.joycity.framework.Sessions;
 import jakarta.servlet.http.*;
 import java.net.*;
-import java.time.LocalDate;
-import java.util.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
@@ -43,16 +41,7 @@ class DemoController {
             try { trusted &= local(URI.create(origin).getHost()); }
             catch (IllegalArgumentException e) { trusted=false; }
         }
-        require(trusted, FORBIDDEN,"体验入口仅在本机开发环境可用");
-    }
-
-    record Trial(long shopId, long slotId, LocalDate day, List<Sessions.Session> players, Sessions.Session operator) {}
-
-    @PostMapping("/relay")
-    ApiResult<Trial> relay() {
-        var round=fixtures.createRound();
-        return ApiResult.success(new Trial(round.shopId(),round.slotId(),round.day(),
-                round.players().stream().map(sessions::issue).toList(),sessions.issue(round.operator())));
+        require(trusted, FORBIDDEN,"当前环境无法使用值班登录");
     }
 
     @PostMapping("/operator")

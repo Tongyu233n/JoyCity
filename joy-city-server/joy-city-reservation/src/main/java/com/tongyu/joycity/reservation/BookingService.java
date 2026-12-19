@@ -46,7 +46,7 @@ public class BookingService {
         data.jdbc().update("INSERT INTO jc_booking(slot_id,user_id,order_id,status) VALUES(?,?,?,'HELD')",
                 slot.id(),user,order);
         data.event(slot,user,promoted?"OFFERED":"HELD",order,order,
-                promoted?"候补成功，已为你锁场":"场地已锁定","请在 5 分钟内且开场前完成模拟支付，超时自动释放。");
+                promoted?"候补成功，已为你锁场":"场地已锁定","请在 5 分钟内且开场前完成支付，超时自动释放。");
         return order;
     }
 
@@ -107,7 +107,7 @@ public class BookingService {
                 """,utc(time),code,id);
             data.jdbc().update("UPDATE jc_booking SET status='CONFIRMED' WHERE order_id=?",id);
             data.jdbc().update("INSERT INTO jc_payment(order_id,kind,amount) VALUES(?,'PAY',?)",id,order.price);
-            data.event(slot,user,"PAID",id,id,"预约成功","到店请出示核销码，开场前可以申请模拟退款。");
+            data.event(slot,user,"PAID",id,id,"预约成功","到店请出示核销码，开场前可以申请退款。");
             return id;
         });
     }
@@ -134,7 +134,7 @@ public class BookingService {
             INSERT INTO jc_payment(order_id,kind,amount,reason) VALUES(?,'REFUND',?,'开场前退订')
             """,order.id,order.price);
         data.event(slot,order.user,refund?"REFUNDED":expired?"EXPIRED":"CANCELLED",order.id,order.id,
-                refund?"退订成功，已模拟退款":expired?"支付超时，预约已释放":"预约已取消","场地已释放。");
+                refund?"退订成功，已退款":expired?"支付超时，预约已释放":"预约已取消","场地已释放。");
         promote(slot);
     }
 

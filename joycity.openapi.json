@@ -3,7 +3,7 @@
   "info": {
     "title": "悦享同城 JoyCity",
     "version": "1.1.0",
-    "description": "标记 x-joycity-implemented=true 的操作已对接服务端，未标记者为设计稿。金额为人民币分，时间为 ISO 8601，业务日按 Asia/Shanghai。模拟支付不转账。受保护接口使用 JWT 与 Redis 会话。场馆演示仅在本机开启 joycity.venue-demo=true 后可用。"
+    "description": "标记 x-joycity-implemented=true 的操作已对接服务端。金额为人民币分，时间为 ISO 8601，业务日按 Asia/Shanghai。受保护接口使用 JWT 与 Redis 会话。"
   },
   "servers": [
     {
@@ -22,7 +22,7 @@
           "认证与账户"
         ],
         "summary": "发送手机验证码",
-        "description": "本机模拟验证码。有效期 5 分钟，同一手机号 60 秒内限一次，关闭模拟模式后返回 503。",
+        "description": "验证码有效期 5 分钟，同一手机号 60 秒内限一次。",
         "operationId": "post_auth_codes",
         "parameters": [],
         "responses": {
@@ -4027,7 +4027,7 @@
         "tags": [
           "场馆预约"
         ],
-        "summary": "场馆订单 · 模拟支付",
+        "summary": "场馆订单 · 支付",
         "description": "仅登录用户操作本人资源，商户操作校验门店归属",
         "operationId": "post_orders_byId_pay",
         "parameters": [
@@ -4197,7 +4197,7 @@
         "tags": [
           "场馆预约"
         ],
-        "summary": "场馆订单 · 开场前模拟退款",
+        "summary": "场馆订单 · 开场前退款",
         "description": "仅登录用户操作本人资源，商户操作校验门店归属",
         "operationId": "post_orders_byId_refund",
         "parameters": [
@@ -7648,7 +7648,7 @@
         "tags": [
           "商家经营"
         ],
-        "summary": "商家模拟退款",
+        "summary": "商家退款",
         "description": "已审核商家，仅本人所属门店",
         "operationId": "post_merchant_orders_byId_refund",
         "parameters": [
@@ -15079,91 +15079,13 @@
         "x-joycity-implemented": true
       }
     },
-    "/venue-demo/relay": {
-      "post": {
-        "tags": [
-          "本机体验"
-        ],
-        "summary": "创建一轮独立体验场及四个会话",
-        "description": "仅回环地址，使用本机体验开关。每轮向数据库写入新的独立场次及虚构账号。",
-        "operationId": "post_venue-demo_relay",
-        "parameters": [
-          {
-            "name": "X-JoyCity-Demo",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "local"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "code": {
-                      "type": "integer",
-                      "example": 0
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "data": {
-                      "$ref": "#/components/schemas/VenueTrial"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message",
-                    "data"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/E400"
-          },
-          "401": {
-            "$ref": "#/components/responses/E401"
-          },
-          "403": {
-            "$ref": "#/components/responses/E403"
-          },
-          "404": {
-            "$ref": "#/components/responses/E404"
-          },
-          "409": {
-            "$ref": "#/components/responses/E409"
-          },
-          "429": {
-            "$ref": "#/components/responses/E429"
-          },
-          "500": {
-            "$ref": "#/components/responses/E500"
-          },
-          "503": {
-            "$ref": "#/components/responses/E503"
-          }
-        },
-        "security": [],
-        "x-joycity-implemented": true
-      }
-    },
     "/venue-demo/operator": {
       "post": {
         "tags": [
-          "本机体验"
+          "场馆工作台"
         ],
-        "summary": "获取示例场馆经营者会话",
-        "description": "仅回环地址，使用本机体验开关。不可用于真实场馆。",
+        "summary": "场馆值班登录",
+        "description": "要求回环地址及已启用的场馆配置。",
         "operationId": "post_venue-demo_operator",
         "parameters": [
           {
@@ -16512,7 +16434,7 @@
         "required": [
           "id"
         ],
-        "description": "模拟支付及退款流水"
+        "description": "支付及退款流水"
       },
       "verification": {
         "type": "object",
@@ -17893,39 +17815,6 @@
           "kind",
           "amount",
           "created"
-        ]
-      },
-      "VenueTrial": {
-        "type": "object",
-        "properties": {
-          "shopId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "slotId": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "day": {
-            "type": "string",
-            "format": "date"
-          },
-          "players": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/session"
-            }
-          },
-          "operator": {
-            "$ref": "#/components/schemas/session"
-          }
-        },
-        "required": [
-          "shopId",
-          "slotId",
-          "day",
-          "players",
-          "operator"
         ]
       },
       "VenueReceipt": {

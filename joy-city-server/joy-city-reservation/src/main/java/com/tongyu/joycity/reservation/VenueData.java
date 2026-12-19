@@ -80,10 +80,8 @@ class VenueData {
     void participant(long actor, long shop) {
         require(count("""
             SELECT COUNT(*) FROM jc_user u LEFT JOIN jc_venue_demo d ON d.shop_id=?
-            WHERE u.id=? AND (
-              (d.audience='PRIVATE' AND u.id IN (d.player_a,d.player_b,d.player_c))
-              OR (COALESCE(d.audience,'PUBLIC')<>'PRIVATE' AND u.phone NOT LIKE 'D-%'))
-            """, shop, actor)==1, NOT_FOUND, "体验场次不存在");
+            WHERE u.id=? AND COALESCE(d.audience,'PUBLIC')<>'PRIVATE' AND u.phone NOT LIKE 'D-%'
+            """, shop, actor)==1, NOT_FOUND, "场次不存在");
     }
 
     // Serialize only a given user's concurrent holds across courts. READ COMMITTED rechecks after waiting.
