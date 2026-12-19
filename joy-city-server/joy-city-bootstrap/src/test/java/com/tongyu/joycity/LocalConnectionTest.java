@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @EnabledIfEnvironmentVariable(named="JOYCITY_CHECK_LOCAL", matches="true")
-@SpringBootTest(properties="spring.config.import=file:../.env[.properties]")
+@SpringBootTest(properties={"spring.config.import=file:../.env[.properties]", "joycity.venue-jobs=false", "joycity.venue-demo=false"})
 class LocalConnectionTest {
     @Test
     void checksRealServices(@Autowired JdbcTemplate jdbc,

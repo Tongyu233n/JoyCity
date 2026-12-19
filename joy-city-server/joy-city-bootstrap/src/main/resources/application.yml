@@ -2,7 +2,9 @@ spring:
   application:
     name: joy-city
   config:
-    import: optional:file:./.env[.properties]
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:./joy-city-server/.env[.properties]
   datasource:
     url: ${JOYCITY_DB_URL:jdbc:mysql://127.0.0.1:3306/joy_city?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8}
     username: ${JOYCITY_DB_USER:root}
@@ -16,6 +18,10 @@ spring:
       timeout: 3s
       repositories:
         enabled: false
+  task:
+    scheduling:
+      pool:
+        size: 3
   servlet:
     multipart:
       max-file-size: 5MB
@@ -33,3 +39,5 @@ joycity:
   upload-dir: ${JOYCITY_UPLOAD_DIR:../uploads}
   mock-sms: false
   session-ttl: 2h
+  venue-demo: false
+  venue-jobs: true
