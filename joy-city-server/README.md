@@ -56,4 +56,44 @@ SERVER_PORT 可覆盖端口。JOYCITY_UPLOAD_DIR 预留本地上传目录，默�
 5. POST /visits 提交 kind（VIEW 或 CLICK）和真实门店编号 targetId。GET /me/history?page=1&size=20 查询本人历史，每页最多 100 条。
 6. POST /auth/logout 注销当前会话。JWT 与 Redis 会话有效期均为 2 小时。
 
-其余业务接口和 Redis Stream 消费者尚未实现。
+## 场馆接口
+
+[完整体验路线](../README.md#体验预约) · [测试步骤](../docs/testing.md)
+
+- 访客读取 `GET /venue/catalog?city=长春` 和 `GET /venue/schedule/{shop}?day=YYYY-MM-DD`。日期按北京时间计算，响应时间戳为 UTC。
+- 登录用户通过 `POST /slots/{id}/book` 锁场，已占用时通过 `POST /slots/{id}/wait` 排队。`GET /venue/mine` 返回本人的订单、排位和消息。`GET /venue/ledger?year=2026` 返回该年场馆流水。
+- 锁场、加入或退出候补、支付、取消、退款及核销请求均需 `Idempotency-Key`，长度 8 到 64 位，允许字母、数字、横线与下划线。每项新操作生成新值，同一操作重试复用原值。下单可用 `X-Expected-Price` 携带页面价格，单位为分。
+- `POST /orders/{id}/pay` 模拟支付，`cancel` 释放待支付订单，`refund` 退订已支付但未核销的订单。开场后无法退订。不同账号只能访问各自的订单。
+- 场馆经营者通过 `GET /merchant/venues` 获取门店，`GET /merchant/venues/{shop}/report?day=YYYY-MM-DD` 获取经营报表。`PATCH /merchant/slots/{id}` 可修改未占用场次，`POST /merchant/verify` 核销凭证。
+- 演示接口使用 `X-JoyCity-Demo: local`，仅在本机回环地址且开启示例开关时开放。独立体验场的三个球友与一位经营者使用临时会话，示例场馆经营者只管理示例馆。退出页面不会清除数据库中的演示记录。
+
+### 事务与消息
+
+场次是预约写入的串行边界。锁场事务先获取场次行锁，再检查占用与同一用户的时间冲突。释放场地时，在同一事务中按候补编号顺序尝试递补。递补生成新的待支付订单，不自动扣款。两秒一次的定时任务核对过期占用、已开场的候补和结束后未到场的订单。
+
+业务事务写入 `jc_event`。单体进程内的投递任务发送事件 ID 到以数据库名称区分的 Redis Stream。消费端写入 `jc_message` 后再确认消息，使用事件键处理重复投递。未完成的事件到期后重新投递。Redis 不可用时，通知会延迟，依赖 Redis 会话的受保护请求也会受影响。
+
+### 从旧版升级
+
+先备份 v1 数据库并停止旧应用。进入仓库根目录，执行 `mysql --default-character-set=utf8mb4 -u root -p joy_city`，确认选中正确的数据库后在 MySQL 客户端运行以下语句。
+
+```sql
+SELECT DATABASE();
+SOURCE migrations/002_venue_relay.sql
+SHOW TABLES LIKE 'jc_venue_%';
+```
+
+应看到 `jc_venue_command` 与 `jc_venue_demo`。该脚本适用于仓库旧版表结构，新增场次状态、候补有效用户约束和索引，保留已有数据。初次安装直接使用根目录建表脚本。
+
+### 启动排错
+
+| 现象 | 检查方式 |
+| --- | --- |
+| 无法解析 joycity.jwt-key | 从仓库根目录运行 `node scripts/init-local.mjs`。检查 `joy-city-server/.env` 与 IDEA 工作目录。现有空密钥需要手动填入随机的 32 字节 Base64 值。 |
+| MySQL 拒绝连接或找不到表 | 检查端口、账号权限和建表脚本。使用 `JOYCITY_DB_URL` 改地址时保留 UTC 时区参数。 |
+| 验证码请求失败、Redis 连接失败 | 先启动 Redis，核对 `spring.data.redis.host`、`port`、`password` 和 `database`。健康检查不会检查 Redis。 |
+| 目录为空或无法创建体验场 | 在本机配置中设置 `joycity.venue-demo=true` 和 `server.address=127.0.0.1`，重启后从 Vite 的本机地址打开。不要把体验服务暴露到公网。 |
+| 8080 已被占用 | 设置后端环境变量 `SERVER_PORT`，同时把前端环境变量 `JOYCITY_API_TARGET` 设为对应的 `http://127.0.0.1:端口`，重启 Vite。 |
+| IDEA 或 Windows 提示无法替换 jar | 停止正在运行该 jar 的旧实例后再执行 `mvn package`。 |
+
+生产环境需要关闭模拟短信与体验开关，配置独立数据库、Redis、密钥和真实业务服务。本仓库提供本机开发与演示流程。
