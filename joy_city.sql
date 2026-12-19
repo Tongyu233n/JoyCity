@@ -1,4 +1,4 @@
--- 悦享同城 v1 | MySQL 8.0.16+ | UTF-8 | 初始化脚本，不迁移既有表
+-- 悦享同城 v2 | MySQL 8.0.16+ | UTF-8 | 初始化脚本，不迁移既有表
 -- 时间统一存 UTC，业务日按 Asia/Shanghai。金额为人民币分，坐标为 GCJ-02。
 -- id 自增，外部引用采用逻辑外键，服务层校验归属，历史业务数据禁止物理删除。
 -- user_id/owner_id/leader_id/operator_id 指向 jc_user；order_id 指向 jc_orders。
@@ -288,6 +288,7 @@ CREATE TABLE IF NOT EXISTS jc_slot (
   ends_at DATETIME NOT NULL,
   opens_at DATETIME NOT NULL,
   price INT UNSIGNED NOT NULL,
+  state ENUM('OPEN','BLOCKED') NOT NULL DEFAULT 'OPEN',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   UNIQUE KEY (court_id,starts_at),
@@ -317,6 +318,7 @@ CREATE TABLE IF NOT EXISTS jc_orders (
   KEY (shop_id,status),
   KEY (user_id,created_at),
   KEY (status,expires_at),
+  KEY idx_slot_status(slot_id,status),
   CHECK (payable<=original),
   CHECK ((product_id is null)<>(slot_id is null))
 ) ENGINE=InnoDB COMMENT='订单单件套餐或单场次';
@@ -353,7 +355,10 @@ CREATE TABLE IF NOT EXISTS jc_waiting (
   order_id BIGINT UNSIGNED NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY (slot_id,user_id),
+  active_user BIGINT UNSIGNED GENERATED ALWAYS AS (IF(status='WAITING',user_id,NULL)) STORED,
+  UNIQUE KEY uq_active_wait(slot_id,active_user),
+  KEY idx_wait_order(order_id),
+  KEY idx_wait_user(user_id,status),
   KEY (slot_id,status,id)
 ) ENGINE=InnoDB COMMENT='候补按主键顺序递补';
 
@@ -551,3 +556,27 @@ CREATE TABLE IF NOT EXISTS jc_event (
   UNIQUE KEY (event_key),
   KEY (status,next_at)
 ) ENGINE=InnoDB COMMENT='可靠事件用于Stream投递及重试';
+
+-- 订场命令与回放结果在同一事务提交。请求号按用户隔离。
+CREATE TABLE IF NOT EXISTS jc_venue_command (
+  user_id BIGINT UNSIGNED NOT NULL,
+  request_key VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  operation VARCHAR(32) NOT NULL,
+  target_id BIGINT UNSIGNED NOT NULL,
+  result_id BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id,request_key)
+) ENGINE=InnoDB COMMENT='场馆写请求幂等记录';
+
+-- 不在本表的门店为正常商家。独立体验场仅对本轮三个体验用户与对应经营者开放。
+CREATE TABLE IF NOT EXISTS jc_venue_demo (
+  shop_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  seed_key VARCHAR(64) NOT NULL,
+  audience ENUM('SAMPLE','PRIVATE') NOT NULL,
+  player_a BIGINT UNSIGNED NULL,
+  player_b BIGINT UNSIGNED NULL,
+  player_c BIGINT UNSIGNED NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY (seed_key),
+  KEY (audience,created_at)
+) ENGINE=InnoDB COMMENT='仅本地开发环境使用的示例门店标识';
