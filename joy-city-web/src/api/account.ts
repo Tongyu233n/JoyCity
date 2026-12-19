@@ -41,14 +41,20 @@ export class ApiError extends Error {
     super(message)
   }
 }
-async function request<T>(method: string, url: string, data?: object, authorized = true) {
-  const current = authorized ? token() : null
+export async function request<T>(
+  method: string,
+  url: string,
+  data?: object,
+  authorized: boolean | string = true,
+  headers: Record<string, string> = {},
+) {
+  const current = typeof authorized === 'string' ? authorized : authorized ? token() : null
   try {
     const { data: body } = await http.request<Envelope<T>>({
       method,
       url,
       data,
-      headers: current ? { Authorization: 'Bearer ' + current } : {},
+      headers: current ? { ...headers, Authorization: 'Bearer ' + current } : headers,
     })
     if (typeof body !== 'object' || !body || body.code !== 0)
       throw new ApiError(body?.message || '接口未返回有效数据', 0)
@@ -62,7 +68,7 @@ async function request<T>(method: string, url: string, data?: object, authorized
     }
     throw new ApiError(
       e.response?.data?.message ||
-        (status === 429 ? '操作频繁，请稍后再试' : '账户服务暂不可用，请启动本地后端后重试'),
+        (status === 429 ? '操作频繁，请稍后再试' : '服务暂不可用，请启动本地后端后重试'),
       status,
     )
   }
