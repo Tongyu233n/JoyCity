@@ -35,9 +35,14 @@ function reset() {
 }
 reset()
 onUnmounted(() => clearInterval(timer))
-watch(slides, () => move(0))
+watch(
+  () => slides.value.map((x) => x.id).join(','),
+  () => move(0),
+)
 const days = computed(() =>
-  Array.from({ length: 7 }, (_, i) => dayKey(p.now, i - '一二三四五六日'.indexOf(weekDay(p.today)))),
+  Array.from({ length: 7 }, (_, i) =>
+    dayKey(p.now, i - '一二三四五六日'.indexOf(weekDay(p.today))),
+  ),
 )
 const latest = computed(() => s.news.find((n) => n.category !== '限时活动'))
 const venue = useVenue()
@@ -63,7 +68,14 @@ const booking = computed(() =>
         move(index + Math.sign(x - $event.changedTouches[0].clientX))
       "
     >
-      <Landmark />
+      <Transition name="slide"
+        ><img
+          v-if="article?.cover"
+          :key="article.cover"
+          class="banner-photo"
+          :src="article.cover"
+          :alt="article.title + '封面'" /><Landmark v-else
+      /></Transition>
       <label
         >{{ p.city }} <ChevronDown :size="15" /><select aria-label="横幅切换城市" v-model="p.city">
           <option v-for="c of cities">{{ c }}</option>
@@ -163,6 +175,15 @@ const booking = computed(() =>
   border-radius: 22px;
   min-height: 280px;
   touch-action: pan-y;
+}
+.banner-photo {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 66%;
+  object-fit: cover;
+  mask-image: linear-gradient(to right, transparent, black 37%);
 }
 .banner > .city-art {
   position: absolute;

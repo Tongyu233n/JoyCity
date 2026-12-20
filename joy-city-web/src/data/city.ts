@@ -152,6 +152,11 @@ export function shopsFor(city: City): Shop[] {
   return list.map((shop) => ({ ...shop, open: true }))
 }
 export interface Article {
+  cover?: string|null
+  coverId?: number|null
+  revision?: number
+  publishedAt?: number
+  city?: string
   id: string
   title: string
   subtitle: string

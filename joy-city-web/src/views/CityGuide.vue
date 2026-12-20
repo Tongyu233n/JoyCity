@@ -23,7 +23,9 @@ const s = useCity(),
   path = r.path
 const cat = ref('全部')
 const article = computed(() => s.news.find((x) => x.id === r.params.id))
-const articles = computed(() => s.news.filter((x) => cat.value === '全部' || x.category === cat.value))
+const articles = computed(() =>
+  s.news.filter((x) => cat.value === '全部' || x.category === cat.value),
+)
 const sights = [
   {
     id: 'library',
@@ -64,18 +66,31 @@ const sights = [
 ]
 const guides = [
   ['借书证怎么办', '到社区图书室咨询办证规则，准备有效证件，阅读借阅期限和还书说明。', 'library'],
-  ['周边停车怎么找', '先在生活地图选择停车场，查看位置和开放时段。到达后以现场标识为准。', 'parking'],
+  [
+    '周边停车怎么找',
+    '先在生活地图选择停车场，查看位置和开放时段。到达后以现场标识为准。',
+    'parking',
+  ],
   ['出门前查交通', '查看周边站点与服务时间，到站后确认方向和站牌。', 'bus'],
-  ['寻找线下服务网点', '在生活地图查看便民服务站，办理前与实际服务网点确认材料和营业时间。', 'service'],
+  [
+    '寻找线下服务网点',
+    '在生活地图查看便民服务站，办理前与实际服务网点确认材料和营业时间。',
+    'service',
+  ],
 ]
 const stops = computed(() =>
   ['walk', 'cafe', 'grill']
-    .map((id, i) => ({ shop: s.shops.find((x) => x.id === id), time: ['09:30', '14:00', '18:00'][i] }))
+    .map((id, i) => ({
+      shop: s.shops.find((x) => x.id === id),
+      time: ['09:30', '14:00', '18:00'][i],
+    }))
     .filter((stop): stop is { shop: NonNullable<typeof stop.shop>; time: string } => !!stop.shop),
 )
 const selected = ref(String(r.query.spot || 'cafe'))
 const locations = computed(() => [...s.shops.map((x) => ({ ...x, kind: x.category })), ...sights])
-const point = computed(() => locations.value.find((x) => x.id === selected.value) || locations.value[0])
+const point = computed(
+  () => locations.value.find((x) => x.id === selected.value) || locations.value[0],
+)
 watch(
   point,
   (x) => {
@@ -119,7 +134,17 @@ function position(i: number) {
       </button>
     </div>
     <RouterLink v-for="item of articles" :to="'/article/' + item.id" class="panel between"
-      ><div class="list">
+      ><img
+        v-if="item.cover"
+        :src="item.cover"
+        :alt="item.title"
+        style="
+          width: min(28%, 171px);
+          aspect-ratio: 1.65;
+          object-fit: cover;
+          border-radius: 12px;
+        " />
+      <div class="list" style="flex: 1">
         <div>
           <span class="badge">{{ item.category }}</span>
         </div>
@@ -138,6 +163,12 @@ function position(i: number) {
       </div>
       <h1>{{ article.title }}</h1>
       <h3>{{ article.subtitle }}</h3>
+      <img
+        v-if="article.cover"
+        :src="article.cover"
+        :alt="article.title"
+        style="width: 100%; max-height: 64vh; object-fit: contain; border-radius: 16px"
+      />
       <p class="note-text divider">{{ article.body }}</p>
       <RouterLink class="primary" v-if="article.category === '限时活动'" to="/coupons"
         ><Ticket :size="18" />进入抢券中心</RouterLink

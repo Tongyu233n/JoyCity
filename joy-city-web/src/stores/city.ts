@@ -1,3 +1,4 @@
+import {useNews} from './news'
 import { computed, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useSettings, type City } from './settings'
@@ -156,7 +157,7 @@ export const useCity = defineStore('city', () => {
   const allNotes = computed(() => [...db.value.publications, ...notesFor(prefs.city)])
   const notes = computed(() => allNotes.value.filter((n) => !db.value.moderated.includes(n.id)))
   const shops = computed(() => db.value.shops.filter((s) => s.open))
-  const news = computed(() => db.value.articles.filter((n) => n.published))
+  const {news}=useNews()
   function log(action: string) {
     db.value.log.unshift({ time: Date.now(), action })
     db.value.log.splice(100)

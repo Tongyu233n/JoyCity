@@ -17,6 +17,8 @@ class ApiErrors {
         String trace = UUID.randomUUID().toString();
         ErrorCode error = ErrorCode.INTERNAL;
         if (ex instanceof BusinessException b) error = b.error;
+        else if (ex instanceof org.springframework.web.multipart.MaxUploadSizeExceededException)
+            return ResponseEntity.status(413).body(new Failure(413,"图片过大，最大支持 5 MB",trace));
         else if (ex instanceof DuplicateKeyException) error = ErrorCode.CONFLICT;
         else if (ex instanceof DataAccessResourceFailureException) error = ErrorCode.UNAVAILABLE;
         else if (ex instanceof ErrorResponse e && e.getStatusCode().is4xxClientError()) {
