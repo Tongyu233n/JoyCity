@@ -101,9 +101,6 @@ export const catalog = (city: string) =>
   request<Catalog>('GET', '/venue/catalog?city=' + encodeURIComponent(city), undefined, false)
 export const schedule = (shop: number, day: string) =>
   request<Schedule>('GET', '/venue/schedule/' + shop + '?day=' + day, undefined, false)
-export const operator = () =>
-  request<Session>('POST', '/venue-demo/operator', undefined, false, { 'X-JoyCity-Demo': 'local' })
-
 export function client(session?: Session) {
   const auth = session?.token ?? true
   const get = <T>(url: string) => request<T>('GET', url, undefined, auth)

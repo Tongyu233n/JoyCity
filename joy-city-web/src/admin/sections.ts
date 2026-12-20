@@ -36,10 +36,20 @@ export const sections = [
   { path: '/orders', label: '平台订单', icon: ClipboardList, load: orders },
   { path: '/audit', label: '操作日志', icon: ScrollText, load: () => import('./Audit.vue') },
   { path: '/merchant', label: '经营概览', icon: LayoutDashboard, load: board },
-  { path: '/merchant/shop', label: '门店与套餐', icon: Store, load: () => import('./Storefront.vue') },
+  {
+    path: '/merchant/shop',
+    label: '门店与套餐',
+    icon: Store,
+    load: () => import('./Storefront.vue'),
+  },
   { path: '/merchant/offers', label: '优惠与拼团', icon: ShoppingBag, load: offers },
   { path: '/merchant/orders', label: '订单核销', icon: ClipboardList, load: orders },
-  { path: '/merchant/slots', label: '场次管理', icon: CalendarDays, load: () => import('./Slots.vue') },
+  {
+    path: '/merchant/slots',
+    label: '场馆排期与核销',
+    icon: CalendarDays,
+    load: () => import('./VenueDesk.vue'),
+  },
   {
     path: '/merchant/reviews',
     label: '评价回复',

@@ -40,7 +40,8 @@ async function submit(send = false) {
       }
       return
     }
-    if (mode.value !== '密码登录' && !/^\d{6}$/.test(code.value)) throw Error('请输入六位数字验证码')
+    if (mode.value !== '密码登录' && !/^\d{6}$/.test(code.value))
+      throw Error('请输入六位数字验证码')
     if (mode.value !== '验证码登录' && new TextEncoder().encode(password.value).length > 72)
       throw Error('密码最多 72 个 UTF-8 字节')
     if (mode.value === '注册' && !nickname.value) throw Error('请输入昵称')
@@ -53,7 +54,14 @@ async function submit(send = false) {
     await a.start(result)
     const { next, day, shop, slot } = router.currentRoute.value.query
     if (next === '/venues') await router.replace({ path: next, query: { day, shop, slot } })
-    else await router.replace(next === '/bookings' || next === '/venue-desk' ? next : '/me')
+    else {
+      const back =
+        typeof next === 'string' &&
+        /^\/(?!\/)[^\\]*$/.test(next) &&
+        router.resolve(next).name !== '页面不存在' &&
+        !next.startsWith('/login')
+      await router.replace(back ? String(next) : '/me')
+    }
   } catch (e) {
     error.value = (e as Error).message
   } finally {

@@ -42,7 +42,7 @@ class AccountService {
         this.mockSms = mockSms;
     }
 
-    private void limit(String key, int max, int seconds) {
+    void limit(String key, int max, int seconds) {
         Long count = redis.execute(LIMIT, List.of("joycity:limit:" + key), String.valueOf(seconds));
         if (count == null || count > max) throw new BusinessException(ErrorCode.LIMITED);
     }
@@ -61,7 +61,7 @@ class AccountService {
             throw new BusinessException(ErrorCode.INVALID, "验证码错误或已过期");
     }
 
-    private void checkLength(String password) {
+    void checkLength(String password) {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72)
             throw new BusinessException(ErrorCode.INVALID, "密码最多 72 个 UTF-8 字节");
     }
@@ -73,13 +73,19 @@ class AccountService {
         return issue(phone);
     }
 
-    Sessions.Session login(String phone, String password) {
+    long passwordUser(String phone, String password) {
         checkLength(password);
         limit("password:" + phone, 10, 300);
         String hash = users.passwordHash(phone);
         if (hash == null || !encoder.matches(password, hash))
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "手机号或密码错误");
-        return issue(phone);
+        long id = users.findId(phone);
+        active(id);
+        return id;
+    }
+
+    Sessions.Session login(String phone, String password) {
+        return sessions.issue(passwordUser(phone,password));
     }
 
     Sessions.Session smsLogin(String phone, String code) {

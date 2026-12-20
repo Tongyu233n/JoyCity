@@ -2,28 +2,14 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { ChartNoAxesCombined, ScanLine, RefreshCw, CalendarDays, Store } from '@lucide/vue'
 import { useSettings } from '../stores/settings'
-import { useAuth } from '../stores/auth'
-import {
-  client,
-  catalog,
-  operator,
-  clock,
-  when,
-  statusText,
-  type Slot,
-  type Report,
-  type Venue,
-} from '../api/venue'
-import { dayKey, money } from '../lib/date'
+import { client, clock, when, statusText, type Slot, type Report, type Venue } from '../api/venue'
+import { money } from '../lib/date'
 import { notify } from '../lib/local'
 import SlotGrid from '../components/SlotGrid.vue'
-const p = useSettings(),
-  auth = useAuth()
-let api = client(),
-  seq = 0
-const local = ref(false),
-  playground = ref(false),
-  venues = ref<Venue[]>([]),
+const p = useSettings()
+const api = client()
+let seq = 0
+const venues = ref<Venue[]>([]),
   shop = ref(0),
   day = ref(p.today)
 const busy = ref(false),
@@ -47,26 +33,21 @@ const stats = computed(() => {
           d.cancellations + ' 笔',
           d.orders.filter((o) => o.status === 'REFUNDED').length + ' 笔已退款',
         ],
-        ['到店核销', d.used + ' 场', d.orders.filter((o) => o.status === 'READY').length + ' 场待核销'],
+        [
+          '到店核销',
+          d.used + ' 场',
+          d.orders.filter((o) => o.status === 'READY').length + ' 场待核销',
+        ],
       ]
     : []
 })
-async function init(sample = false) {
+async function init() {
   if (busy.value) return
   busy.value = true
   error.value = ''
-  venues.value = []
-  shop.value = 0
-  local.value = false
   try {
-    const data = await catalog(p.city)
-    playground.value = data.playground
-    day.value = dayKey(Date.parse(data.now))
-    if (!sample && !auth.profile) return
-    api = client(sample ? await operator() : undefined)
-    local.value = sample
-    venues.value = await api.managed()
-    shop.value = venues.value.find((v) => v.city === p.city)?.id || venues.value[0]?.id || 0
+    venues.value = (await api.managed()).filter((x) => x.city === p.city)
+    shop.value = venues.value[0]?.id || 0
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -97,19 +78,7 @@ watch([day, shop], () => {
   code.value = ''
   void load()
 })
-watch(
-  () => auth.profile?.id,
-  () => {
-    if (!local.value && !auth.pending) void init()
-  },
-)
-watch(
-  () => auth.pending,
-  (pending) => {
-    if (!pending && !local.value) void init()
-  },
-)
-if (!auth.pending) void init()
+void init()
 const timer = setInterval(() => {
   if (!busy.value && !loading.value && !document.hidden) void load()
 }, 6000)
@@ -177,12 +146,6 @@ async function verify() {
         <h1>场馆工作台</h1>
         <p class="muted">按开场日期统计 · 北京时间</p>
       </div>
-      <div class="actions">
-        <RouterLink class="ghost" to="/venues">用户选场页</RouterLink>
-        <button v-if="playground" :disabled="busy || auth.pending" class="light" @click="init(!local)">
-          {{ local ? '退出值班' : '进入值班台' }}
-        </button>
-      </div>
     </div>
     <div class="panel between" v-if="error">
       <span role="alert" class="err">{{ error }}</span><button
@@ -192,17 +155,23 @@ async function verify() {
         重试
       </button>
     </div>
-    <div v-if="!shop && !busy && !auth.pending && !error" class="empty">
+    <div v-if="!shop && !busy && !error" class="empty">
       <Store :size="40" />
-      <h2>{{ auth.profile ? '当前账号没有可管理的场馆' : '登录场馆经营者账号' }}</h2>
-      <RouterLink class="primary" v-if="!auth.profile" to="/login?next=/venue-desk">前往登录</RouterLink>
+      <h2>当前城市暂无已开放的场馆</h2>
     </div>
     <div class="between" v-if="shop">
       <div class="actions">
         <select class="pill" v-model="shop" aria-label="管理场馆" :disabled="busy">
           <option v-for="v in venues" :value="v.id">{{ v.city }} · {{ v.name }}</option>
         </select>
-        <input class="pill" type="date" aria-label="营业日期" v-model="day" :disabled="busy" required />
+        <input
+          class="pill"
+          type="date"
+          aria-label="营业日期"
+          v-model="day"
+          :disabled="busy"
+          required
+        />
         <button class="ghost" @click="day = p.today">今天</button>
       </div>
       <small
@@ -291,7 +260,12 @@ async function verify() {
                   v-model.number="price"
               /></label>
               <label class="field"
-                >放号时间<input class="input" type="datetime-local" step="1" required v-model="opens"
+                >放号时间<input
+                  class="input"
+                  type="datetime-local"
+                  step="1"
+                  required
+                  v-model="opens"
               /></label>
               <label><input type="checkbox" v-model="open" /> 开放该场次</label>
               <p class="err" v-if="stale">场次状态已变化，请重新选场。</p>

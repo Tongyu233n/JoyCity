@@ -1,5 +1,7 @@
 package com.tongyu.joycity.bootstrap;
 
+import com.tongyu.joycity.framework.Access;
+import static com.tongyu.joycity.framework.Sessions.Scope.PUBLIC;
 import com.tongyu.joycity.common.ApiResult;
 import com.tongyu.joycity.framework.BusinessModule;
 import java.util.List;
@@ -16,6 +18,7 @@ class HealthController {
         this.modules = modules;
     }
 
+    @Access(PUBLIC)
     @GetMapping("/health")
     ApiResult<Health> health() {
         return ApiResult.success(new Health("UP", modules.size()));

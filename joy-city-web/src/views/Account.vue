@@ -13,7 +13,6 @@ import {
   MessageCircle,
   Gift,
   NotebookPen,
-  Building2,
   LogOut,
   Settings2,
 } from '@lucide/vue'
@@ -24,7 +23,7 @@ import { useVenue } from '../stores/venue'
 import { orderLink, when, venueApi, type Entry } from '../api/venue'
 import { dayKey } from '../lib/date'
 import { account, type Visit } from '../api/account'
-import { key, money, timeLabel } from '../lib/date'
+import { money, timeLabel } from '../lib/date'
 import { notify } from '../lib/local'
 import { totals } from '../data/trade'
 const s = useCity(),
@@ -45,7 +44,6 @@ const menus = [
   ['生活订阅', '/subscriptions', Bell],
   ['消息中心', '/messages', MessageCircle],
   ['我的笔记', '/circle', NotebookPen],
-  ['商家入驻', '/apply', Building2],
   ['编辑资料', '/profile', Settings2],
 ] as const
 const avatarFailed = ref(false)
@@ -111,9 +109,6 @@ const billRows = computed(() =>
     ),
   ),
 )
-const applicant = ref(''),
-  brand = ref('')
-const applications = computed(() => s.db.merchants.filter((x) => x.owner === a.owner))
 const onlyUnread = ref(false)
 const notices = computed(() => v.data?.notices.filter((n) => !onlyUnread.value || !n.read) || [])
 const messages = computed(() => s.me.inbox.filter((n) => !onlyUnread.value || !n.read))
@@ -162,24 +157,6 @@ async function save() {
   } finally {
     saving.value = false
   }
-}
-function apply() {
-  if (!brand.value || !applicant.value) return
-  if (
-    s.db.shops.some((x) => x.name === brand.value) ||
-    s.db.merchants.some((x) => x.shop === brand.value && x.status === '待审核')
-  )
-    return notify('同名门店已存在或正在审核')
-  s.db.merchants.unshift({
-    id: key(),
-    owner: a.owner,
-    name: applicant.value,
-    shop: brand.value,
-    status: '待审核',
-  })
-  brand.value = ''
-  applicant.value = ''
-  notify('入驻申请已提交')
 }
 function markAll() {
   if (v.unread) void v.read()
@@ -245,9 +222,6 @@ function markAll() {
         <span class="line"><component :is="icon" :size="20" class="accent" />{{ name }}</span
         ><ChevronRight :size="16"
       /></RouterLink>
-    </div>
-    <div class="between">
-      <a href="./admin.html" target="_blank" rel="noopener" class="accent">商家与平台工作台 →</a>
     </div>
   </div>
   <div class="narrow stack" v-else-if="path === '/profile'">
@@ -463,20 +437,6 @@ function markAll() {
     >
     <div class="empty" v-if="!billRows.length">本期暂无交易</div>
     <small>按支付和退款实际发生时间统计，节省金额在核销后计入。</small>
-  </div>
-  <div class="narrow stack" v-else>
-    <form class="panel stack" @submit.prevent="apply">
-      <h1>商家入驻</h1>
-      <label class="field"
-        >商户名称<input class="input" required v-model.trim="applicant" maxlength="50" /></label
-      ><label class="field"
-        >首家门店<input class="input" required v-model.trim="brand" maxlength="50"
-      /></label>
-      <button class="primary" :disabled="!applicant || !brand">提交入驻申请</button>
-    </form>
-    <div class="panel between" v-for="m of applications">
-      {{ m.name }} · {{ m.shop }}<span class="badge">{{ m.status }}</span>
-    </div>
   </div>
 </template>
 <style scoped>

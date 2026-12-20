@@ -181,7 +181,6 @@ async function submit() {
         <select class="pill" v-if="list && list.venues.length > 1" v-model="shop" aria-label="切换场馆">
           <option v-for="v of list.venues" :value="v.id">{{ v.name }}</option>
         </select>
-        <RouterLink class="ghost" to="/venue-desk">场馆工作台</RouterLink>
         <RouterLink class="primary" to="/bookings"><Ticket :size="16" />我的预约</RouterLink>
       </div>
     </div>

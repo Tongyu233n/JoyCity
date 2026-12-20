@@ -49,19 +49,9 @@ class VenueFixtures {
         return shop;
     }
 
-    long sampleOperator() {
-        return data.id("""
-            SELECT m.owner_id FROM jc_venue_demo d JOIN jc_shop v ON v.id=d.shop_id
-            JOIN jc_merchant m ON v.merchant_id=m.id JOIN jc_user u ON u.id=m.owner_id
-            WHERE d.audience='SAMPLE' AND d.seed_key='sample-0' AND u.phone LIKE 'D-%'
-              AND NOT EXISTS (SELECT 1 FROM jc_merchant other WHERE other.owner_id=u.id AND other.id<>m.id)
-              AND NOT EXISTS (SELECT 1 FROM jc_shop s LEFT JOIN jc_venue_demo x ON s.id=x.shop_id
-                 WHERE s.merchant_id=m.id AND (x.audience IS NULL OR x.audience<>'SAMPLE'))
-            """);
-    }
-
     @Transactional
     @EventListener(ApplicationReadyEvent.class)
+    @org.springframework.core.annotation.Order(10)
     @Scheduled(cron="0 0 0 * * *",zone="Asia/Shanghai")
     public void prepareWeek() {
         var sample=data.jdbc().queryForList("""

@@ -1,5 +1,7 @@
 package com.tongyu.joycity.user;
 
+import com.tongyu.joycity.framework.Access;
+import static com.tongyu.joycity.framework.Sessions.Scope.PUBLIC;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.tongyu.joycity.common.*;
 import com.tongyu.joycity.framework.Sessions;
@@ -30,21 +32,25 @@ class AccountController {
         this.sessions = sessions;
     }
 
+    @Access(PUBLIC)
     @PostMapping("/auth/codes")
     ApiResult<?> codes(@Valid @RequestBody Phone body) {
         return ApiResult.success(Map.of("success", true, "devCode", service.send(body.phone())));
     }
 
+    @Access(PUBLIC)
     @PostMapping("/auth/register")
     ApiResult<Session> register(@Valid @RequestBody Register body) {
         return ApiResult.success(service.register(body.phone(),body.code(),body.password(),body.nickname()));
     }
 
+    @Access(PUBLIC)
     @PostMapping("/auth/login")
     ApiResult<Session> login(@Valid @RequestBody Login body) {
         return ApiResult.success(service.login(body.phone(),body.password()));
     }
 
+    @Access(PUBLIC)
     @PostMapping("/auth/sms-login")
     ApiResult<Session> sms(@Valid @RequestBody Sms body) {
         return ApiResult.success(service.smsLogin(body.phone(),body.code()));

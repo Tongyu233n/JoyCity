@@ -43,7 +43,7 @@ function search() {
 }
 function choose(event: Event) {
   settings.city = (event.target as HTMLSelectElement).value as City
-  if (!['/', '/venues', '/venue-desk'].includes(route.path)) router.push('/')
+  if (!['/', '/venues'].includes(route.path)) router.push('/')
 }
 watch(
   () => route.fullPath,
@@ -131,8 +131,7 @@ function back() {
   <footer class="wrap site-footer">
     <span>悦享同城 · {{ settings.city }}</span>
     <div>
-      <RouterLink to="/venue-desk">场馆工作台</RouterLink><RouterLink to="/apply">商家入驻</RouterLink
-      ><a href="./admin.html" target="_blank" rel="noopener">管理工作台</a>
+      <RouterLink to="/map">生活地图</RouterLink><RouterLink to="/subscriptions">生活订阅</RouterLink><RouterLink to="/messages">消息中心</RouterLink>
     </div>
   </footer>
   <nav class="bottom">

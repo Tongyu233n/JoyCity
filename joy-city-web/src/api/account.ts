@@ -29,7 +29,12 @@ interface Envelope<T> {
 }
 
 const http = axios.create({ baseURL: '/api/v1', timeout: 10000 })
-const tokenKey = 'joycity:session'
+export const portal = location.pathname.endsWith('/admin.html')
+  ? 'PLATFORM'
+  : location.pathname.endsWith('/merchant.html')
+    ? 'MERCHANT'
+    : 'USER'
+const tokenKey = portal === 'USER' ? 'joycity:session' : 'joycity:staff:' + portal
 export const token = () => sessionStorage.getItem(tokenKey)
 export const storeToken = (value?: string) =>
   value ? sessionStorage.setItem(tokenKey, value) : sessionStorage.removeItem(tokenKey)
@@ -62,12 +67,17 @@ export async function request<T>(
   } catch (e) {
     if (!axios.isAxiosError(e)) throw e
     const status = e.response?.status || 0
-    if (status === 401 && current && token() === current) {
+    if (
+      (status === 401 || (status === 403 && portal !== 'USER')) &&
+      current &&
+      token() === current
+    ) {
       storeToken()
       window.dispatchEvent(new Event('joycity:expired'))
     }
     throw new ApiError(
-      e.response?.data?.message || (status === 429 ? '操作频繁，请稍后再试' : '连接失败，请稍后重试'),
+      e.response?.data?.message ||
+        (status === 429 ? '操作频繁，请稍后再试' : '连接失败，请稍后重试'),
       status,
     )
   }
@@ -83,7 +93,8 @@ export const account = {
     request<Session>('POST', '/auth/sms-login', { phone, code }, false),
   logout: () => request<{ success: boolean }>('POST', '/auth/logout'),
   me: () => request<Profile>('GET', '/me'),
-  edit: (nickname: string, avatar?: string) => request<Profile>('PATCH', '/me', { nickname, avatar }),
+  edit: (nickname: string, avatar?: string) =>
+    request<Profile>('PATCH', '/me', { nickname, avatar }),
   history: (page = 1, size = 20) =>
     request<{ total: number; items: Visit[] }>('GET', '/me/history?page=' + page + '&size=' + size),
   // Only call this with actual jc_shop IDs; local preview shops are never posted to the server.

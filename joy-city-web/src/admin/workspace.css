@@ -361,3 +361,23 @@ body {
     max-width: none;
   }
 }
+
+.portal-label {
+  color: var(--deep);
+  white-space: nowrap;
+}
+.staff-name {
+  font-weight: 600;
+}
+.head-tools .ghost {
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .portal-label,
+  .staff-name {
+    display: none;
+  }
+  .head-tools {
+    gap: 8px;
+  }
+}

@@ -13,7 +13,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class Sessions {
     public record Session(String token, long expiresIn, long userId) {}
-    public record Principal(long userId, String jti) {}
+    public enum Scope { USER, PLATFORM, MERCHANT, APPLICANT, PUBLIC }
+    public record Principal(long userId, String jti, Scope scope) {}
 
     private final SecretKey key;
     private final StringRedisTemplate redis;
@@ -27,10 +28,12 @@ public class Sessions {
         key = Keys.hmacShaKeyFor(Base64.getDecoder().decode(secret));
     }
 
-    public Session issue(long id) {
+    public Session issue(long id) {return issue(id,Scope.USER);}
+
+    public Session issue(long id,Scope scope) {
         var now = Instant.now();
         String jti = UUID.randomUUID().toString();
-        String token = Jwts.builder().issuer("joy-city").subject(Long.toString(id)).id(jti)
+        String token = Jwts.builder().issuer("joy-city").subject(Long.toString(id)).id(jti).claim("scope",scope.name())
                 .issuedAt(Date.from(now)).expiration(Date.from(now.plus(ttl))).signWith(key).compact();
         redis.opsForValue().set(PREFIX + jti, Long.toString(id), ttl);
         return new Session(token, ttl.toSeconds(), id);
@@ -43,7 +46,8 @@ public class Sessions {
                         .parseSignedClaims(header.substring(7)).getPayload();
                 if (claims.getExpiration() != null && claims.getId() != null && claims.getSubject() != null
                         && claims.getSubject().equals(redis.opsForValue().get(PREFIX + claims.getId())))
-                    return new Principal(Long.parseLong(claims.getSubject()), claims.getId());
+                    return new Principal(Long.parseLong(claims.getSubject()), claims.getId(),
+                            Scope.valueOf(claims.getOrDefault("scope","USER").toString()));
             } catch (JwtException | IllegalArgumentException ignored) {
                 // 统一返回 401。
             }

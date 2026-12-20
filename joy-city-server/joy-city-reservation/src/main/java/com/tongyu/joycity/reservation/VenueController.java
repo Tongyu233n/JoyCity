@@ -2,6 +2,8 @@ package com.tongyu.joycity.reservation;
 
 import com.tongyu.joycity.common.ApiResult;
 import com.tongyu.joycity.framework.Sessions.Principal;
+import com.tongyu.joycity.framework.Access;
+import static com.tongyu.joycity.framework.Sessions.Scope.*;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -27,11 +29,13 @@ class VenueController {
         response.setHeader("Cache-Control","no-store");
     }
 
+    @Access(PUBLIC)
     @GetMapping("/venue/catalog")
     ApiResult<VenueQueries.Catalog> catalog(@RequestParam String city) {
         return success(queries.catalog(city));
     }
 
+    @Access(PUBLIC)
     @GetMapping("/venue/schedule/{shop}")
     ApiResult<VenueQueries.Schedule> schedule(@PathVariable long shop,@RequestParam LocalDate day) {
         return success(queries.schedule(shop,day));
@@ -97,11 +101,13 @@ class VenueController {
         return success(bookings.release(principal.userId(),id,true,key));
     }
 
+    @Access(MERCHANT)
     @GetMapping("/merchant/venues")
     ApiResult<?> managed(@RequestAttribute Principal principal) {
         return success(queries.managed(principal.userId()));
     }
 
+    @Access(MERCHANT)
     @GetMapping("/merchant/venues/{shop}/report")
     ApiResult<VenueQueries.Report> report(@RequestAttribute Principal principal,@PathVariable long shop,
                                          @RequestParam LocalDate day) {
@@ -109,6 +115,7 @@ class VenueController {
     }
 
     record Change(@NotNull Boolean open, Instant opens, Integer price) {}
+    @Access(MERCHANT)
     @PatchMapping("/merchant/slots/{id}")
     ApiResult<Boolean> change(@RequestAttribute Principal principal,@PathVariable long id,
                               @Valid @RequestBody Change change) {
@@ -117,6 +124,7 @@ class VenueController {
     }
 
     record Verification(@Positive long shopId, @NotBlank @Pattern(regexp="[a-fA-F0-9]{12}") String code) {}
+    @Access(MERCHANT)
     @PostMapping("/merchant/verify")
     ApiResult<Receipt> verify(@RequestAttribute Principal principal,@Valid @RequestBody Verification input,
                               @RequestHeader("Idempotency-Key") String key) {

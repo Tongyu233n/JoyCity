@@ -1,27 +1,50 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { ArrowUpRight, Menu, X, ChevronDown, MapPin } from '@lucide/vue'
+import { Menu, X, ChevronDown, MapPin } from '@lucide/vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useDesk } from './desk'
 import { sections } from './sections'
 import { useSettings, cities } from '../stores/settings'
-import { useCity } from '../stores/city'
 import { toast } from '../lib/local'
 import Brand from '../components/Brand.vue'
+import { employee, merchantPortal, signOut } from './auth'
 
 const p = useSettings(),
-  s = useCity(),
-  d = useDesk(),
-  r = useRoute()
+  r = useRoute(),
+  router = useRouter()
+const d = useDesk()
 const drawer = ref(false)
-const tabs = computed(() => sections.filter((tab) => tab.path.startsWith('/merchant') === d.merchant))
+const tabs = sections.filter((tab) => tab.path.startsWith('/merchant') === merchantPortal)
+const choices = computed(() =>
+  merchantPortal ? [...new Set(employee.value?.shops.map((x) => x.city) ?? [])] : cities,
+)
+const shops = computed(() => employee.value?.shops.filter((s) => s.city === p.city) || [])
+watch(
+  choices,
+  (places) => {
+    if (places.length && !places.includes(p.city)) p.city = places[0] as typeof p.city
+  },
+  { immediate: true },
+)
+watch(
+  shops,
+  (x) => {
+    if (x.length && !x.some((v) => String(v.id) === d.shopId)) d.shopId = String(x[0].id)
+  },
+  { immediate: true },
+)
 watch(
   () => r.fullPath,
   () => (drawer.value = false),
 )
+async function logout() {
+  await signOut()
+  await router.replace('/login')
+}
 </script>
 <template>
-  <div class="workspace">
+  <RouterView v-if="r.meta.guest" />
+  <div class="workspace" v-else-if="employee">
     <header class="desk-header">
       <button
         class="toggle-menu"
@@ -31,31 +54,24 @@ watch(
       >
         <component :is="drawer ? X : Menu" :size="20" />
       </button>
-      <a href="./" title="返回悦享同城"><Brand /></a>
-      <nav>
-        <RouterLink to="/" :class="{ chosen: !d.merchant }">平台管理</RouterLink
-        ><RouterLink to="/merchant" :class="{ chosen: d.merchant }">商家经营</RouterLink>
-      </nav>
+      <Brand /><strong class="portal-label">{{ merchantPortal ? '商家经营' : '平台管理' }}</strong>
       <div class="head-tools">
         <label class="line"
-          ><MapPin :size="16" />{{ p.city }}<ChevronDown :size="14" /><select
-            aria-label="管理城市"
-            v-model="p.city"
-          >
-            <option v-for="c of cities" :key="c">{{ c }}</option>
-          </select></label
-        >
-        <a href="./" class="line" target="_blank" rel="noopener">用户端 <ArrowUpRight :size="16" /></a>
+          ><MapPin :size="16" />{{ p.city }}<ChevronDown :size="14" />
+          <select aria-label="管理城市" v-model="p.city">
+            <option v-for="c of choices" :key="c">{{ c }}</option>
+          </select>
+        </label>
+        <span class="staff-name">{{ employee.nickname }}</span>
+        <button class="ghost" @click="logout">退出登录</button>
       </div>
     </header>
     <button v-if="drawer" class="curtain" aria-label="收起侧栏" @click="drawer = false" />
     <aside :class="{ shown: drawer }">
-      <div class="desk-tag">{{ d.merchant ? '商家工作台' : '城市运营工作台' }}</div>
-      <RouterLink v-for="t of tabs" :key="t.path" :to="t.path" @click="drawer = false"
-        ><component :is="t.icon" :size="18" />{{ t.label
-        }}<b v-if="t.path === '/applications' && s.db.merchants.some((x) => x.status === '待审核')"
-      /></RouterLink>
-      <a v-if="d.merchant" href="./#/venue-desk"><ArrowUpRight :size="18" /> 在线场馆工作台</a>
+      <div class="desk-tag">{{ merchantPortal ? '商家工作台' : '城市运营工作台' }}</div>
+      <RouterLink v-for="t of tabs" :key="t.path" :to="t.path"
+        ><component :is="t.icon" :size="18" />{{ t.label }}</RouterLink
+      >
     </aside>
     <main class="desk-main">
       <div class="between desk-title">
@@ -64,19 +80,16 @@ watch(
           <p class="muted">{{ p.city }}</p>
         </div>
         <select
-          v-if="d.merchant && r.path !== '/merchant/slots'"
+          v-if="merchantPortal && r.path !== '/merchant/slots' && shops.length"
           class="input store-filter"
-          :value="d.shop.id"
-          @change="d.shopId = ($event.target as HTMLSelectElement).value"
+          v-model="d.shopId"
           aria-label="当前门店"
         >
-          <option v-for="x of s.db.shops" :key="x.id" :value="x.id">
-            {{ x.name }}{{ x.open ? '' : '（休息中）' }}
-          </option>
+          <option v-for="x of shops" :key="x.id" :value="String(x.id)">{{ x.name }}</option>
         </select>
         <span class="muted" v-else>{{ p.today }}</span>
       </div>
-      <RouterView :key="p.city + r.path + (d.merchant ? d.shop.id : '')" />
+      <RouterView :key="p.city + r.path + (merchantPortal ? d.shopId : '')" />
     </main>
   </div>
   <Transition
