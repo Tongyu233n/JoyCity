@@ -1,27 +1,35 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useCity } from '../stores/city'
-import { dayKey, timeLabel } from '../lib/date'
-const s = useCity(),
-  q = ref('')
-const entries = computed(() => s.db.log.filter((x) => x.action.includes(q.value)))
+import { computed, ref } from 'vue'
+import { RefreshCw } from '@lucide/vue'
+import { timeLabel } from '../lib/date'
+import { useResource } from './desk'
+const { data, refresh, error } = useResource<
+  { id: number; time: number; operator: string; target: string; action: string; detail: string }[]
+>('/admin/audit', [])
+const q = ref('')
+const rows = computed(() =>
+  data.value.filter((x) => (x.operator + x.detail + x.target).includes(q.value)),
+)
 </script>
 <template>
   <section class="panel stack">
-    <div class="toolbar">
-      <input
-        aria-label="搜索日志"
-        v-model.trim="q"
-        class="input"
-        placeholder="按门店或操作内容搜索"
-      /><small>仅保留本城市最近 100 条管理操作</small>
+    <div class="between">
+      <h2>全平台操作记录</h2>
+      <button class="ghost" @click="refresh"><RefreshCw :size="16" /> 刷新</button>
     </div>
-    <div>
-      <div v-for="(row, i) in entries" :key="i" class="row between">
-        <span>{{ row.action }}</span
-        ><small>{{ dayKey(row.time).slice(0, 4) }} 年 {{ timeLabel(row.time) }}</small>
+    <input
+      class="input"
+      aria-label="筛选操作"
+      placeholder="查找操作人、对象编号或内容"
+      v-model.trim="q"
+    />
+    <div v-for="item of rows" :key="item.id" class="between row">
+      <div class="list">
+        <h3>{{ item.detail }}</h3>
+        <small>{{ item.operator }} · {{ timeLabel(item.time) }}</small>
       </div>
-      <p v-if="!entries.length" class="empty">{{ q ? '没有匹配的操作' : '暂无操作记录' }}</p>
+      <small>#{{ item.target }}</small>
     </div>
+    <p v-if="!rows.length" class="empty">{{ error || '没有符合条件的操作' }}</p>
   </section>
 </template>

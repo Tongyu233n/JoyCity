@@ -129,7 +129,7 @@ function remove(n: Article) {
       <div class="between">
         <div>
           <h2>首页轮播 · {{ heroCount }} / 5</h2>
-          <p class="muted">按顺序每 5 秒切换，点击横幅进入资讯详情。</p>
+          <p class="muted">按顺序每 5 秒切换，点「了解详情」进入资讯正文。</p>
         </div>
         <button class="primary" @click="open()"><Plus :size="16" />新建资讯</button>
       </div>
@@ -140,7 +140,10 @@ function remove(n: Article) {
           class="mini"
           @click="open(n)"
         >
-          <img v-if="n.cover" :src="n.cover" :alt="n.title" /><Landmark v-else />
+          <img v-if="n.cover" :src="n.cover" :alt="n.title" /><Landmark
+            v-else
+            :category="n.category"
+          />
           <b>{{ i + 1 }} · {{ n.title }}</b>
         </button>
       </div>
@@ -176,8 +179,7 @@ function remove(n: Article) {
                 <h3>{{ n.title }}</h3>
                 <span class="status" :class="{ inactive: !n.published }">{{
                   n.published ? '已发布' : '草稿'
-                }}</span
-                ><span class="badge" v-if="n.featured && n.published">首页轮播</span>
+                }}</span><span class="badge" v-if="n.featured && n.published">首页轮播</span>
               </div>
               <p class="muted">{{ n.category }} · {{ n.subtitle }}</p>
             </div>
@@ -272,7 +274,10 @@ function remove(n: Article) {
           />
           <b>{{ form.featured ? '首页轮播预览' : '详情页预览' }}</b>
           <div v-if="form.featured" class="banner-preview">
-            <img v-if="cover" :src="cover" alt="轮播预览" /><Landmark v-else />
+            <img v-if="cover" :src="cover" alt="轮播预览" /><Landmark
+              v-else
+              :category="form.category"
+            />
             <div>
               <small>{{ city }}</small>
               <h2>{{ form.title || '资讯标题' }}</h2>

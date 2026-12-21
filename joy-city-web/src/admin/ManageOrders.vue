@@ -1,175 +1,131 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useRoute } from 'vue-router'
-import { ElDialog } from 'element-plus'
-import { TicketCheck } from '@lucide/vue'
-import { useCity } from '../stores/city'
-import { useDesk } from './desk'
-import { money, timeLabel } from '../lib/date'
-import { slotLabel } from '../data/trade'
+import { computed, ref } from 'vue'
+import { RefreshCw, ScanLine } from '@lucide/vue'
+import { useResource, useDesk } from './desk'
+import { request } from '../api/account'
+import type { Order } from '../data/trade'
+import { timeLabel, money, dayKey } from '../lib/date'
 import { notify } from '../lib/local'
-const d = useDesk(),
-  s = useCity(),
-  r = useRoute()
-const q = ref(String(r.query.q || '')),
+const d = useDesk()
+const { data, refresh, error } = useResource<(Order & { venueSlot?: number })[]>(
+  '/staff/orders' + d.query,
+  [],
+)
+const search = ref(''),
   filter = ref('全部'),
-  code = ref(''),
-  current = ref(''),
-  show = ref(false)
-const list = computed(() =>
-  d.orders.filter(
+  day = ref(''),
+  entry = ref(''),
+  pending = ref(false),
+  feedback = ref('')
+const rows = computed(() =>
+  data.value.filter(
     (o) =>
-      (filter.value === '全部' || o.status === filter.value) &&
-      (o.title + o.shopName + o.id).toLowerCase().includes(q.value.toLowerCase()),
+      (!day.value || day.value === dayKey(o.created)) &&
+      (filter.value === '全部' || filter.value === o.status) &&
+      (o.id + ' ' + o.shopName + ' ' + o.title).includes(search.value),
   ),
 )
-const active = computed(() => d.orders.find((x) => x.id === current.value))
-function inspect(id: string) {
-  current.value = id
-  show.value = true
-}
-function verify() {
-  const item = d.orders.find((o) => o.code === code.value.toUpperCase())
-  if (!item) return notify('核销码不匹配，请核对当前门店和凭证')
-  if (item.status !== '待核销') return notify('订单状态为' + item.status + '，无法核销')
-  inspect(item.id)
-}
-function finish(refund: boolean) {
-  const order = active.value
-  if (!d.merchant || !order) return
-  if (refund) {
-    if (
-      !['待核销', '拼团中'].includes(order.status) ||
-      !window.confirm('确认退款 ' + money(order.amount) + '？')
-    )
-      return
-  } else if (order.status !== '待核销' || order.code !== code.value.toUpperCase())
-    return notify('请输入该订单的核销码')
-  s.update(order, refund ? '已退款' : '已完成')
-  d.log((refund ? '订单退款' : '核销订单') + ' · ' + order.title + ' · ' + order.id)
-  show.value = false
-  code.value = ''
+async function verify() {
+  if (pending.value) return
+  const code = entry.value.trim().toUpperCase()
+  if (!/^[A-F0-9]{12}$/.test(code)) return notify('请输入完整的 12 位核销码')
+  if (!confirm('确认顾客已到店，本次消费可以核销？')) return
+  pending.value = true
+  feedback.value = ''
+  try {
+    const result = await request<{ id: number }>('POST', '/merchant/shop-orders/verify', {
+      shopId: Number(d.shopId),
+      code,
+    })
+    feedback.value = '核销成功 · 订单 #' + result.id
+    entry.value = ''
+    await refresh()
+  } catch (e) {
+    feedback.value = (e as Error).message
+  } finally {
+    pending.value = false
+  }
 }
 </script>
 <template>
   <div class="stack">
     <form v-if="d.merchant" class="panel stack" @submit.prevent="verify">
-      <div class="line">
-        <TicketCheck class="accent" :size="20" />
-        <h2>到店核销</h2>
-      </div>
+      <h2 class="line"><ScanLine :size="19" /> 到店核销</h2>
       <div class="line">
         <input
           class="input"
-          style="max-width: 360px"
-          v-model.trim="code"
-          placeholder="输入用户出示的 10 位核销码"
+          v-model.trim="entry"
+          maxlength="12"
+          placeholder="输入顾客出示的 12 位核销码"
           aria-label="核销码"
-          maxlength="10"
           required
-        /><button class="primary" :disabled="!code">查验核销码</button>
+          autocomplete="off"
+        /><button class="primary" :disabled="pending || !entry">确认核销</button>
       </div>
+      <b role="status" v-if="feedback">{{ feedback }}</b>
     </form>
     <section class="panel stack">
-      <div class="toolbar">
+      <div class="between">
+        <h2>订单记录 · {{ rows.length }}</h2>
+        <button class="ghost" @click="refresh"><RefreshCw :size="16" /> 刷新</button>
+      </div>
+      <div class="actions">
         <input
           class="input"
-          v-model.trim="q"
-          placeholder="按订单号、商品或门店搜索"
-          aria-label="搜索订单"
-        />
-        <div class="actions">
-          <small>{{ list.length }} 笔</small>
-          <select class="input" aria-label="订单状态" v-model="filter">
-            <option
-              v-for="x of ['全部', '待支付', '拼团中', '待核销', '已完成', '已退款', '已取消']"
-              :key="x"
-            >
-              {{ x }}
-            </option>
-          </select>
-        </div>
-      </div>
-      <div v-if="list.length" class="data-box">
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 35%">商品 / 门店</th>
-              <th>下单时间</th>
-              <th>金额</th>
-              <th>状态</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="o of list" :key="o.id">
-              <td>
-                {{ o.title }}<small>{{ o.shopName }}</small>
-              </td>
-              <td>{{ timeLabel(o.created) }}</td>
-              <td>{{ money(o.amount) }}</td>
-              <td>{{ o.status }}</td>
-              <td><button class="accent" @click="inspect(o.id)">查看详情</button></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="empty" v-else>
-        暂无相关订单<button
-          class="light"
-          v-if="q || filter !== '全部'"
+          v-model.trim="search"
+          placeholder="搜索订单号、商品或门店"
+          aria-label="查找订单"
+        /><input class="input" type="date" v-model="day" aria-label="下单日期" /><button
+          class="ghost"
+          type="button"
           @click="
             () => {
-              q = ''
+              day = ''
+              search = ''
               filter = '全部'
             }
           "
         >
-          清除筛选
+          重置
         </button>
       </div>
-    </section>
-    <ElDialog v-model="show" title="订单详情" width="500px" align-center>
-      <div v-if="active" class="stack">
-        <div class="between">
-          <h3>{{ active.title }}</h3>
-          <span class="badge">{{ active.status }}</span>
-        </div>
-        <p>{{ active.shopName }} · {{ money(active.amount) }} {{ active.group }}</p>
-        <p v-if="active.day">{{ active.day }} {{ active.slot ? slotLabel(active.slot) : '' }}</p>
-        <small>订单号 {{ active.id }}</small>
-        <div
-          v-for="[label, t] of [
-            ['下单', active.created],
-            ['支付', active.paid],
-            ['退款', active.refund],
-            ['核销', active.used],
-          ]"
-          :key="String(label)"
+      <div class="bar">
+        <button
+          class="pill"
+          v-for="t of ['全部', '待支付', '拼团中', '待核销', '已完成', '已退款', '已取消']"
+          :class="{ active: filter === t }"
+          @click="filter = t"
         >
-          <span v-if="t">{{ label }} · {{ timeLabel(Number(t)) }}</span>
+          {{ t }}
+        </button>
+      </div>
+      <div class="between row" v-for="x in rows" :key="x.id">
+        <div class="list">
+          <h3>
+            {{ x.title }} <span class="badge" v-if="x.group">{{ x.group }}</span>
+          </h3>
+          <p>{{ x.shopName }} · #{{ x.id }}</p>
+          <small
+            >下单 {{ timeLabel(x.created) }} <span v-if="x.day">· 游玩日 {{ x.day }}</span
+            ><span v-if="x.paid"> · 支付 {{ timeLabel(x.paid) }}</span
+            ><span v-if="x.used"> · 核销 {{ timeLabel(x.used) }}</span
+            ><span v-if="x.refund"> · 退款 {{ timeLabel(x.refund) }}</span></small
+          >
         </div>
-        <div class="actions" v-if="d.merchant">
-          <button
-            v-if="['拼团中', '待核销'].includes(active.status)"
-            class="ghost"
-            @click="finish(true)"
-          >
-            退款
-          </button>
-          <button
-            v-if="active.status === '待核销' && active.code === code.toUpperCase()"
-            @click="finish(false)"
-            class="primary"
-          >
-            确认核销
-          </button>
-          <button v-else-if="active.status === '待核销'" class="light" @click="show = false">
-            返回输入核销码
-          </button>
+        <div class="line">
+          <b>{{ money(x.amount) }}</b><span class="badge">{{ x.status }}</span>
         </div>
       </div>
-      <p v-else>未找到该订单</p>
-    </ElDialog>
+      <p v-if="!rows.length" class="empty">{{ error || '没有匹配的订单' }}</p>
+    </section>
   </div>
 </template>
+<style scoped>
+.input {
+  max-width: 300px;
+}
+.line .input {
+  flex: 1;
+  min-width: 135px;
+}
+</style>

@@ -3,11 +3,43 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { ChartNoAxesCombined, ScanLine, RefreshCw, CalendarDays, Store } from '@lucide/vue'
 import { useSettings } from '../stores/settings'
 import { client, clock, when, statusText, type Slot, type Report, type Venue } from '../api/venue'
-import { money } from '../lib/date'
+import { request } from '../api/account'
+import { useDesk } from './desk'
+import { money, dayKey } from '../lib/date'
 import { notify } from '../lib/local'
 import SlotGrid from '../components/SlotGrid.vue'
 const p = useSettings()
 const api = client()
+const desk = useDesk()
+const batchOpen = ref(false)
+const batch = ref({
+  court: '1 号场',
+  day: dayKey(Date.now(), 1),
+  days: 7,
+  fromHour: 9,
+  toHour: 21,
+  price: 48,
+})
+async function createSlots() {
+  if (!desk.shopId || busy.value) return
+  busy.value = true
+  try {
+    const result = await request<{ count: number }>(
+      'POST',
+      '/merchant/venues/' + desk.shopId + '/schedule',
+      { ...batch.value, price: Math.round(batch.value.price * 100) },
+    )
+    notify('已增加 ' + result.count + ' 个场次')
+    batchOpen.value = false
+    day.value = batch.value.day
+  } catch (e) {
+    notify((e as Error).message)
+  } finally {
+    busy.value = false
+  }
+  await init()
+  await load()
+}
 let seq = 0
 const venues = ref<Venue[]>([]),
   shop = ref(0),
@@ -46,7 +78,7 @@ async function init() {
   busy.value = true
   error.value = ''
   try {
-    venues.value = (await api.managed()).filter((x) => x.city === p.city)
+    venues.value = (await api.managed()).filter((x) => String(x.id) === desk.shopId)
     shop.value = venues.value[0]?.id || 0
   } catch (e) {
     error.value = (e as Error).message
@@ -143,10 +175,69 @@ async function verify() {
   <div class="stack">
     <div class="between">
       <div>
-        <h1>场馆工作台</h1>
+        <h2>{{ desk.shop?.name }}</h2>
         <p class="muted">按开场日期统计 · 北京时间</p>
       </div>
+      <button class="primary" @click="batchOpen = !batchOpen">
+        {{ batchOpen ? '收起' : '新增场地与排期' }}
+      </button>
     </div>
+    <form class="panel stack" v-if="batchOpen" @submit.prevent="createSlots">
+      <h3>批量排期</h3>
+      <div class="actions">
+        <label class="field"
+          >场地名称<input class="input" v-model.trim="batch.court" required maxlength="40"
+        /></label>
+        <label class="field"
+          >起始日期<input
+            class="input"
+            type="date"
+            :min="p.today"
+            :max="dayKey(p.now, 80)"
+            v-model="batch.day"
+            required
+        /></label>
+        <label class="field"
+          >连续天数<input
+            class="input"
+            type="number"
+            min="1"
+            max="14"
+            v-model.number="batch.days"
+            required
+        /></label>
+        <label class="field"
+          >起始整点<input
+            class="input"
+            type="number"
+            min="0"
+            max="23"
+            v-model.number="batch.fromHour"
+            required
+        /></label>
+        <label class="field"
+          >结束整点<input
+            class="input"
+            type="number"
+            :min="batch.fromHour + 1"
+            max="24"
+            v-model.number="batch.toHour"
+            required
+        /></label>
+        <label class="field"
+          >每小时价格（元）<input
+            class="input"
+            type="number"
+            min="0.01"
+            max="10000"
+            step=".01"
+            v-model.number="batch.price"
+            required
+        /></label>
+      </div>
+      <p class="muted">每小时一场，同名场地沿用已有场地。已排期和已开场的时段会跳过。</p>
+      <button class="light" :disabled="busy">生成场次</button>
+    </form>
     <div class="panel between" v-if="error">
       <span role="alert" class="err">{{ error }}</span><button
         class="ghost"
@@ -161,9 +252,6 @@ async function verify() {
     </div>
     <div class="between" v-if="shop">
       <div class="actions">
-        <select class="pill" v-model="shop" aria-label="管理场馆" :disabled="busy">
-          <option v-for="v in venues" :value="v.id">{{ v.city }} · {{ v.name }}</option>
-        </select>
         <input
           class="pill"
           type="date"

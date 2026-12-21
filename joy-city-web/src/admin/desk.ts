@@ -1,24 +1,67 @@
 import { defineStore } from 'pinia'
-import { computed, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { useCity } from '../stores/city'
+import { ref, computed, watch } from 'vue'
+import { merchantPortal, employee } from './auth'
 import { useSettings } from '../stores/settings'
+import { request } from '../api/account'
+import { notify } from '../lib/local'
 
 export const useDesk = defineStore('desk', () => {
-  const route = useRoute(),
-    s = useCity(),
-    prefs = useSettings()
-  const merchant = computed(() => route.path.startsWith('/merchant'))
-  const shopId = ref('')
-  const shop = computed(() => s.db.shops.find((it) => it.id === shopId.value) || s.db.shops[0])
-  watch(
-    () => prefs.city,
-    () => (shopId.value = ''),
+  const settings = useSettings(),
+    shopId = ref('')
+  const shop = computed(() => employee.value?.shops.find((x) => String(x.id) === shopId.value))
+  const query = computed(
+    () =>
+      '?city=' +
+      encodeURIComponent(settings.city) +
+      (merchantPortal ? '&shop=' + shopId.value : ''),
   )
-  const orders = computed(() => s.db.orders.filter((o) => !merchant.value || o.shop === shop.value.id))
-  const reviews = computed(() => s.db.reviews.filter((r) => !merchant.value || r.shop === shop.value.id))
-  function log(text: string) {
-    s.log((merchant.value ? '商家 · ' + shop.value.name : '平台') + ' ｜ ' + text)
-  }
-  return { shop, shopId, merchant, orders, reviews, log }
+  watch(
+    () => employee.value?.userId,
+    () => {
+      shopId.value = ''
+    },
+  )
+  return { merchant: merchantPortal, shopId, shop, query }
 })
+
+export function useResource<T>(path: string, initial: T) {
+  const data = ref<T>(initial),
+    error = ref(''),
+    loading = ref(false)
+  let seq = 0
+  async function refresh() {
+    const id = ++seq
+    loading.value = true
+    try {
+      const value = await request<T>('GET', path)
+      if (seq === id) {
+        data.value = value
+        error.value = ''
+      }
+    } catch (e) {
+      if (seq === id) {
+        error.value = (e as Error).message
+        notify(error.value)
+      }
+    } finally {
+      if (seq === id) loading.value = false
+    }
+  }
+  void refresh()
+  return { data, refresh, error, loading }
+}
+export interface Application {
+  id: number
+  name: string
+  city: string
+  contact: string
+  category: string
+  shop: string
+  address: string
+  claimId?: number
+  licenseId: number
+  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  reason?: string
+  created: number
+}
+export const stages = { PENDING: '待审核', APPROVED: '已通过', REJECTED: '需补充' }

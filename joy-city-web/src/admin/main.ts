@@ -20,6 +20,15 @@ const router = createRouter({
       component: () => import('./SignIn.vue'),
       meta: { guest: true, label: '工作台登录' },
     },
+    ...(merchantPortal
+      ? [
+          {
+            path: '/apply',
+            component: () => import('./Apply.vue'),
+            meta: { guest: true, label: '申请入驻' },
+          },
+        ]
+      : []),
     ...routes.map(({ path, label, load }) => ({ path, component: load, meta: { label } })),
     { path: '/:pathMatch(.*)*', redirect: landing },
   ],

@@ -14,7 +14,25 @@ const p = useSettings(),
   router = useRouter()
 const d = useDesk()
 const drawer = ref(false)
-const tabs = sections.filter((tab) => tab.path.startsWith('/merchant') === merchantPortal)
+const tabs = computed(() =>
+  sections.filter((tab) => {
+    if (tab.path.startsWith('/merchant') !== merchantPortal) return false
+    if (!merchantPortal) return true
+    const venue = d.shop?.category === '运动场馆'
+    if (tab.path === '/merchant/slots') return venue
+    if (tab.path === '/merchant/orders' || tab.path === '/merchant/offers') return !venue
+    return true
+  }),
+)
+watch([() => d.shopId, () => r.path], () => {
+  if (
+    merchantPortal &&
+    d.shop &&
+    r.path.startsWith('/merchant') &&
+    !tabs.value.some((t) => t.path === r.path)
+  )
+    void router.replace('/merchant')
+})
 const choices = computed(() =>
   merchantPortal ? [...new Set(employee.value?.shops.map((x) => x.city) ?? [])] : cities,
 )
@@ -80,7 +98,7 @@ async function logout() {
           <p class="muted">{{ p.city }}</p>
         </div>
         <select
-          v-if="merchantPortal && r.path !== '/merchant/slots' && shops.length"
+          v-if="merchantPortal && shops.length"
           class="input store-filter"
           v-model="d.shopId"
           aria-label="当前门店"
@@ -89,7 +107,10 @@ async function logout() {
         </select>
         <span class="muted" v-else>{{ p.today }}</span>
       </div>
-      <RouterView :key="p.city + r.path + (merchantPortal ? d.shopId : '')" />
+      <RouterView
+        v-if="!merchantPortal || d.shop"
+        :key="p.city + r.path + (merchantPortal ? d.shopId : '')"
+      />
     </main>
   </div>
   <Transition

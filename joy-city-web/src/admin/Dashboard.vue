@@ -1,216 +1,187 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent } from 'vue'
 import {
-  ReceiptText,
   Store,
-  BookOpen,
-  Wallet,
+  ReceiptText,
   TicketCheck,
+  Wallet,
   ArrowUpRight,
-  ArrowRight,
-  Star,
+  RefreshCw,
+  TicketPercent,
+  MessagesSquare,
 } from '@lucide/vue'
-import { useDesk } from './desk'
-import { useCity } from '../stores/city'
+import { useDesk, useResource } from './desk'
 import { useSettings } from '../stores/settings'
-import { totals } from '../data/trade'
-import { money, timeLabel, dayKey } from '../lib/date'
+import { money, dayKey, timeLabel } from '../lib/date'
 const Graph = defineAsyncComponent(() => import('./Graph.vue'))
 const d = useDesk(),
-  s = useCity(),
   p = useSettings()
-const sums = computed(() => totals(d.orders, p.today))
-const metrics = computed(() => [
-  {
-    label: '今日实收',
-    value: money(sums.value.paid - sums.value.refunded),
-    icon: Wallet,
-    tone: 'var(--accent)',
-  },
-  {
-    label: '今日下单',
-    value: d.orders.filter((o) => dayKey(o.created) === p.today).length,
-    icon: ReceiptText,
-    tone: '#3264cb',
-  },
-  {
-    label: d.merchant ? '待核销' : '营业门店',
-    value: d.merchant ? d.orders.filter((x) => x.status === '待核销').length : s.shops.length,
-    icon: d.merchant ? TicketCheck : Store,
-    tone: '#149773',
-  },
-  {
-    label: d.merchant ? '消费评价' : '公开笔记',
-    value: d.merchant ? d.reviews.length : s.notes.length,
-    icon: d.merchant ? Star : BookOpen,
-    tone: '#9361c2',
-  },
-])
-const tasks = computed(() =>
-  d.merchant
-    ? [
-        ['待核销订单', d.orders.filter((x) => x.status === '待核销').length, '/merchant/orders'],
-        ['待回复评价', d.reviews.filter((x) => !x.reply).length, '/merchant/reviews'],
-        ['门店与套餐', d.shop.open ? '营业中' : '休息中', '/merchant/shop'],
-        ['门店优惠券', s.db.coupons.filter((x) => x.shop === d.shop.id).length, '/merchant/offers'],
-      ]
+type Summary = {
+  sales: { day: string; value: number }[]
+  orders: number
+  ready: number
+  issued: number
+  shops: number
+  reviews: number
+  visible: number
+  free: number
+  slides: number
+  applications: number
+  reports: number
+  recent: {
+    id: number
+    shop: string
+    title: string
+    amount: number
+    status: string
+    created: number
+    slot?: number
+  }[]
+}
+const {
+  data: x,
+  error,
+  refresh,
+  loading,
+} = useResource<Summary | null>('/staff/dashboard' + d.query, null)
+const venue = computed(() => d.shop?.category === '运动场馆')
+const ordersPage = computed(() =>
+  !d.merchant ? '/orders' : venue.value ? '/merchant/slots' : '/merchant/orders',
+)
+const sales = computed(() =>
+  Array.from({ length: 7 }, (_, i) => {
+    const day = dayKey(p.now, i - 6)
+    return {
+      name: day.slice(5),
+      value: (x.value?.sales.find((s) => s.day === day)?.value || 0) / 100,
+    }
+  }),
+)
+const metrics = computed(() =>
+  !x.value
+    ? []
     : [
-        ['待审入驻申请', s.db.merchants.filter((x) => x.status === '待审核').length, '/applications'],
-        ['待处理举报', s.db.reports.filter((x) => !x.closed).length, '/content'],
-        ['首页轮播', s.news.filter((x) => x.featured).length, '/articles'],
-        [
-          '已发优惠券',
-          Object.values(s.db.customers).reduce((n, c) => n + c.wallet.length, 0),
-          '/offers',
-        ],
+        {
+          label: '今日实收',
+          value: money(Math.round(sales.value[6].value * 100)),
+          icon: Wallet,
+          tone: 'var(--deep)',
+        },
+        { label: '今日下单', value: x.value.orders, icon: ReceiptText, tone: '#3264cb' },
+        { label: '待核销', value: x.value.ready, icon: TicketCheck, tone: '#138976' },
+        d.merchant
+          ? { label: '待回复评价', value: x.value.reviews, icon: MessagesSquare, tone: '#8560be' }
+          : { label: '营业门店', value: x.value.shops, icon: Store, tone: '#8560be' },
       ],
 )
-const data = computed(() => {
-  if (d.merchant)
-    return Array.from({ length: 7 }, (_, i) => {
-      const day = dayKey(p.now, i - 6),
-        t = totals(d.orders, day)
-      return { name: day.slice(5), value: (t.paid - t.refunded) / 100 }
-    })
-  return [...new Set(s.db.shops.map((x) => x.category))].map((name) => ({
-    name,
-    value: s.shops.filter((x) => x.category === name).length,
-  }))
-})
-const orderPath = computed(() => (d.merchant ? '/merchant/orders' : '/orders'))
+const tasks = computed(() =>
+  !x.value
+    ? []
+    : d.merchant
+      ? [
+          ['待核销订单', x.value.ready, ordersPage.value],
+          ['待回复评价', x.value.reviews, '/merchant/reviews'],
+          ['门店资料', x.value.visible ? '营业中' : '休息中', '/merchant/shop'],
+          venue.value
+            ? ['今日剩余空场', x.value.free, '/merchant/slots']
+            : ['已领门店券', x.value.issued, '/merchant/offers'],
+        ]
+      : [
+          ['待审入驻申请', x.value.applications, '/applications'],
+          ['待处理举报', x.value.reports, '/content'],
+          ['首页轮播', x.value.slides + ' / 5', '/articles'],
+          ['已领取优惠券', x.value.issued, '/offers'],
+        ],
+)
+const states: Record<string, string> = {
+  UNPAID: '待支付',
+  PAID: '拼团中',
+  READY: '待核销',
+  USED: '已核销',
+  REFUNDED: '已退款',
+  CANCELLED: '已取消',
+}
 </script>
 <template>
   <div class="stack">
-    <div class="stats">
-      <section v-for="m of metrics" :key="m.label" class="panel between">
-        <div class="list">
-          <p class="muted">{{ m.label }}</p>
-          <b>{{ m.value }}</b>
-        </div>
-        <span :style="{ '--tone': m.tone }"><component :is="m.icon" :size="22" /></span>
-      </section>
+    <div class="between">
+      <p class="muted">
+        {{ d.merchant ? d.shop?.name : p.city + '全城' }} · {{ p.today }} · 北京时间
+      </p>
+      <button class="ghost" :disabled="loading" @click="refresh">
+        <RefreshCw :size="14" /> 刷新
+      </button>
     </div>
-    <div class="overview">
-      <section class="panel stack chart">
-        <div class="between">
-          <h2>{{ d.merchant ? '近七天实收' : '营业门店分布' }}</h2>
-          <small>{{ d.merchant ? '按支付及退款日 · 元' : '按行业统计 · 家' }}</small>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <template v-if="x">
+      <div class="kpis">
+        <section v-for="m of metrics" class="panel list">
+          <div class="between">
+            <span class="muted">{{ m.label }}</span><component
+              :is="m.icon"
+              :size="20"
+              :style="{ color: m.tone }"
+            />
+          </div>
+          <strong>{{ m.value }}</strong>
+        </section>
+      </div>
+      <div class="split">
+        <div class="panel stack">
+          <h2>近七日实收 <small>元</small></h2>
+          <Graph :data="sales" :ice="p.ice" :merchant="true" />
         </div>
-        <Graph :data="data" :ice="p.ice" :merchant="d.merchant" />
-      </section>
+        <div class="panel stack">
+          <h2>{{ d.merchant ? '门店事务' : '运营事务' }}</h2>
+          <RouterLink class="between task" v-for="[title, value, path] of tasks" :to="String(path)">
+            <span>{{ title }}</span><b>{{ value }} <ArrowUpRight :size="16" /></b>
+          </RouterLink>
+        </div>
+      </div>
       <section class="panel stack">
         <div class="between">
-          <h2>工作清单</h2>
-          <span class="status">{{ d.merchant ? '门店' : '全城' }}</span>
+          <h2><TicketPercent :size="19" /> 最近订单</h2>
+          <RouterLink class="accent" :to="ordersPage">查看全部 →</RouterLink>
         </div>
-        <div>
-          <RouterLink
-            v-for="[label, count, path] of tasks"
-            :key="label"
-            class="between row"
-            :to="String(path)"
-            >{{ label
-            }}<span class="line"
-              ><b>{{ count }}</b
-              ><ArrowUpRight :size="16" color="var(--muted)" /></span
-          ></RouterLink>
-        </div>
-      </section>
-    </div>
-    <section class="panel stack">
-      <div class="between">
-        <h2>最近订单</h2>
-        <RouterLink :to="orderPath" class="accent line">查看全部 <ArrowRight :size="15" /></RouterLink>
-      </div>
-      <div v-if="d.orders.length">
-        <RouterLink
-          v-for="o of d.orders.slice(0, 5)"
-          :key="o.id"
-          :to="orderPath + '?q=' + o.id"
-          class="between row"
-        >
-          <div>
-            <b>{{ o.title }}</b
-            ><small>{{ o.shopName }} · {{ timeLabel(o.created) }}</small>
+        <div v-for="o of x.recent" :key="o.id" class="between row">
+          <div class="list">
+            <h3>{{ o.title }}</h3>
+            <small>{{ o.shop }} · {{ timeLabel(o.created) }} · #{{ o.id }}</small>
           </div>
           <div class="line">
-            <span>{{ money(o.amount) }}</span
-            ><span class="badge">{{ o.status }}</span>
+            <b>{{ money(o.amount) }}</b><span class="badge">{{ states[o.status] }}</span>
           </div>
-        </RouterLink>
-      </div>
-      <div class="empty" v-else>
-        <ReceiptText :size="28" />尚无订单，在用户端提交订单后会显示在这里。<a
-          class="light"
-          target="_blank"
-          rel="noopener"
-          :href="d.merchant ? './#/shop/' + d.shop.id : './#/shops'"
-          >前往用户端</a
-        >
-      </div>
-    </section>
+        </div>
+        <div v-if="!x.recent.length" class="empty">今天还没有订单</div>
+      </section>
+    </template>
   </div>
 </template>
 <style scoped>
-.stats {
+.kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
-.stats b {
-  font-size: clamp(22px, 2vw, 30px);
+.kpis strong {
+  font-size: clamp(22px, 2.1vw, 34px);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-  line-height: 1.28;
 }
-.stats span {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  color: var(--tone);
-  background: color-mix(in srgb, var(--tone) 10%, white);
-  border-radius: 15px;
+.task {
+  padding: 17px 14px;
+  background: var(--base);
+  border-radius: 12px;
 }
-.overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(270px, 1fr);
-  gap: 18px;
+.task b {
+  color: var(--deep);
 }
-.chart {
-  min-height: 306px;
-}
-@media (max-width: 1100px) {
-  .stats span {
-    width: 33px;
-    height: 33px;
-    border-radius: 10px;
-  }
-  .stats svg {
-    width: 18px;
-  }
-  .stats {
+@media (max-width: 830px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
-  .stats .panel {
-    padding: 15px;
-  }
-}
-@media (max-width: 970px) {
-  .overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 410px) {
-  .stats .panel {
-    padding: 13px;
-  }
-  .stats span {
-    width: 28px;
-    height: 28px;
+  .kpis section {
+    padding: 14px;
   }
 }
 </style>

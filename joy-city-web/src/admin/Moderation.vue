@@ -1,118 +1,203 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useCity, toggle } from '../stores/city'
-import { useDesk } from './desk'
+import { computed, ref } from 'vue'
+import { ElDialog } from 'element-plus'
+import { RefreshCw } from '@lucide/vue'
+import { useDesk, useResource } from './desk'
+import { request } from '../api/account'
 import { notify } from '../lib/local'
-const s = useCity(),
-  d = useDesk()
-const tab = ref('待处理举报'),
-  q = ref('')
-const rows = computed(() => s.allNotes.filter((n) => (n.title + n.content + n.author).includes(q.value)))
-const comments = computed(() => s.db.comments.filter((x) => (x.content + x.author).includes(q.value)))
-const reports = computed(() => s.db.reports.filter((x) => x.closed === (tab.value === '已处理举报')))
-function title(id: string) {
-  return s.allNotes.find((n) => n.id === id)?.title || '已删除的笔记'
+import Photo from '../components/Photo.vue'
+const d = useDesk()
+type Item = {
+  id: string
+  title?: string
+  author: string
+  content: string
+  hidden: boolean
+  image?: string
+  gallery?: string
+  note?: string
 }
-function hideNote(id: string) {
-  const n = s.allNotes.find((n) => n.id === id)
-  if (!n) return
-  const hidden = toggle(s.db.moderated, id)
-  const verb = hidden ? '隐藏' : '恢复'
-  d.log(verb + '笔记 · ' + n.title)
-  if (n.owner) s.send('笔记已' + verb, n.title, hidden ? '/circle' : '/note/' + id, n.owner)
+type Report = {
+  id: number
+  kind: 'NOTE' | 'COMMENT'
+  targetId: string
+  title: string
+  content: string
+  reason: string
+  status: string
 }
-function hideComment(id: string) {
-  const c = s.db.comments.find((x) => x.id === id)
-  if (!c) return
-  c.hidden = !c.hidden
-  d.log((c.hidden ? '隐藏' : '恢复') + '评论 · ' + title(c.note))
-  s.send(c.hidden ? '评论已隐藏' : '评论已恢复', title(c.note), '/note/' + c.note, c.owner)
+const { data, refresh, error } = useResource<{
+  notes: Item[]
+  comments: Item[]
+  reports: Report[]
+}>('/admin/community' + d.query, { notes: [], comments: [], reports: [] })
+const mode = ref('待处理举报'),
+  q = ref(''),
+  visible = ref(false),
+  reason = ref(''),
+  pending = ref(false)
+const current = ref<{ item: Item; kind: string; report?: Report }>()
+const items = computed(() =>
+  (mode.value === '笔记' ? data.value.notes : data.value.comments).filter((x) =>
+    (x.author + x.title + x.content).includes(q.value),
+  ),
+)
+const reports = computed(() =>
+  data.value.reports.filter(
+    (x) =>
+      (x.status === 'OPEN') === (mode.value === '待处理举报') &&
+      (x.title + x.reason + x.content).includes(q.value),
+  ),
+)
+function open(item: Item, kind: string, report?: Report) {
+  current.value = { item, kind, report }
+  reason.value = ''
+  visible.value = true
 }
-function close(id: string, hide: boolean) {
-  const report = s.db.reports.find((x) => x.id === id && !x.closed)
-  if (!report) return
-  if (hide) {
-    if (report.comment) {
-      const c = s.db.comments.find((x) => x.id === report.comment)
-      if (c && !c.hidden) hideComment(c.id)
-    } else if (!s.db.moderated.includes(report.note)) hideNote(report.note)
+function inspect(r: Report) {
+  const found = (r.kind === 'NOTE' ? data.value.notes : data.value.comments).find(
+    (x) => x.id === r.targetId,
+  )
+  open(found || { id: r.targetId, author: '', content: r.content, hidden: false }, r.kind, r)
+}
+async function decide(hidden: boolean) {
+  if (!current.value || pending.value || !reason.value) return
+  const { item, report, kind } = current.value
+  pending.value = true
+  try {
+    await request('POST', '/admin/community', {
+      targetId: Number(item.id),
+      kind,
+      reportId: report?.id,
+      reason: reason.value,
+      hidden,
+    })
+    visible.value = false
+    await refresh()
+    notify('已提交处理结果')
+  } catch (e) {
+    notify((e as Error).message)
+  } finally {
+    pending.value = false
   }
-  report.closed = true
-  d.log('处理举报 · ' + title(report.note) + (hide ? ' · 隐藏内容' : ' · 结案'))
-  notify('已处理举报')
 }
 </script>
 <template>
   <section class="panel stack">
-    <div class="toolbar">
-      <div class="bar">
-        <button
-          v-for="x of ['待处理举报', '已处理举报', '笔记', '评论']"
-          :key="x"
-          class="pill"
-          :class="{ active: tab === x }"
-          @click="() => { tab = x; q = '' }"
-        >
-          {{ x }}
+    <div class="between">
+      <h2>内容审核</h2>
+      <button class="ghost" @click="refresh"><RefreshCw :size="16" /> 刷新</button>
+    </div>
+    <div class="bar">
+      <button
+        class="pill"
+        v-for="n in ['待处理举报', '已处理举报', '笔记', '评论']"
+        :class="{ active: n === mode }"
+        @click="mode = n"
+      >
+        {{ n }}
+      </button>
+    </div>
+    <input
+      class="input"
+      aria-label="搜索内容"
+      v-model.trim="q"
+      placeholder="搜索标题、正文或举报原因"
+    />
+    <template v-if="mode.endsWith('举报')">
+      <div v-for="r of reports" :key="r.id" class="row between">
+        <div class="list">
+          <h3>{{ r.title }}</h3>
+          <p>{{ r.kind === 'NOTE' ? '笔记' : '评论' }} · {{ r.reason }}</p>
+        </div>
+        <button class="light" @click="inspect(r)">
+          {{ r.status === 'OPEN' ? '查看并处理' : '查看' }}
         </button>
       </div>
-      <input
-        class="input"
-        v-if="!tab.endsWith('举报')"
-        v-model.trim="q"
-        placeholder="搜索作者或内容"
-        aria-label="搜索社区内容"
-      />
-    </div>
-    <div v-if="tab === '笔记'">
-      <div class="row between" v-for="n of rows" :key="n.id">
-        <div class="list">
-          <h3>{{ n.title }}</h3>
-          <p class="muted">{{ n.author }} · {{ n.topic }} · {{ n.content.slice(0, 100) }}</p>
+      <div v-if="!reports.length" class="empty">{{ error || '暂无相关举报' }}</div>
+    </template>
+    <template v-else>
+      <div class="row between" v-for="i of items" :key="i.id">
+        <div class="line">
+          <Photo v-if="i.image && !i.hidden" :src="i.image" :alt="i.title || ''" />
+          <div class="list">
+            <h3>{{ i.title || i.author }}</h3>
+            <p class="excerpt">{{ i.content }}</p>
+            <small v-if="i.title">{{ i.author }}</small>
+          </div>
         </div>
-        <div class="actions">
-          <a
-            v-if="!s.db.moderated.includes(n.id)"
-            :href="'./#/note/' + n.id"
-            target="_blank"
-            rel="noopener"
-            >查看笔记</a
-          ><button class="accent" @click="hideNote(n.id)">
-            {{ s.db.moderated.includes(n.id) ? '恢复笔记' : '隐藏笔记' }}
+        <div class="line">
+          <span class="badge">{{ i.hidden ? '已下架' : '已公开' }}</span><button
+            class="light"
+            @click="open(i, mode === '评论' ? 'COMMENT' : 'NOTE')"
+          >
+            查看
           </button>
         </div>
       </div>
-      <p class="empty" v-if="!rows.length">暂无相关笔记</p>
-    </div>
-    <div v-else-if="tab === '评论'">
-      <div class="row between" v-for="c of comments" :key="c.id">
-        <div>
-          <p>{{ c.content }}</p>
-          <small>{{ c.author }} · {{ title(c.note) }}</small>
+      <div v-if="!items.length" class="empty">{{ error || '暂无内容' }}</div>
+    </template>
+    <ElDialog v-model="visible" title="查看内容" align-center width="min(680px,94vw)">
+      <div class="stack" v-if="current">
+        <h2>{{ current.item.title || '笔记评论' }}</h2>
+        <small>{{ current.item.author }}</small>
+        <div class="line" v-if="current.item.gallery && !current.item.hidden">
+          <a
+            v-for="url of JSON.parse(current.item.gallery)"
+            target="_blank"
+            rel="noopener"
+            :href="url"
+            ><Photo :src="url" alt="笔记照片"
+          /></a>
         </div>
-        <button class="accent" @click="hideComment(c.id)">
-          {{ c.hidden ? '恢复评论' : '隐藏评论' }}
-        </button>
+        <p class="note-text">{{ current.item.content }}</p>
+        <p class="danger" v-if="current.report">举报原因　{{ current.report.reason }}</p>
+        <template v-if="current.report?.status !== 'CLOSED'">
+          <label class="field"
+            >处理理由<textarea
+              class="input"
+              rows="3"
+              maxlength="160"
+              v-model.trim="reason"
+              placeholder="写明处理理由，将通过站内信通知相关用户"
+            />
+          </label>
+          <div class="actions">
+            <button
+              class="ghost"
+              v-if="current.report"
+              :disabled="!reason || pending"
+              @click="decide(false)"
+            >
+              不予下架并结案
+            </button>
+            <button
+              class="primary"
+              :disabled="!reason || pending"
+              @click="decide(!!current.report || !current.item.hidden)"
+            >
+              {{ current.report ? '下架并结案' : current.item.hidden ? '恢复公开' : '下架内容' }}
+            </button>
+          </div>
+        </template>
       </div>
-      <p class="empty" v-if="!comments.length">暂无相关评论</p>
-    </div>
-    <div v-else>
-      <div class="row between" v-for="x of reports" :key="x.id">
-        <div class="list">
-          <h3>{{ title(x.note) }}</h3>
-          <p v-if="x.comment">
-            评论 · {{ s.db.comments.find((c) => c.id === x.comment)?.content || '已删除' }}
-          </p>
-          <p class="muted">举报原因 · {{ x.reason }}</p>
-        </div>
-        <div v-if="!x.closed" class="actions">
-          <a :href="'./#/note/' + x.note" target="_blank" rel="noopener">查看原文</a
-          ><button class="accent" @click="close(x.id, false)">直接结案</button
-          ><button class="danger" @click="close(x.id, true)">隐藏并结案</button>
-        </div>
-        <span class="status" v-else>已处理</span>
-      </div>
-      <p class="empty" v-if="!reports.length">暂无{{ tab }}</p>
-    </div>
+    </ElDialog>
   </section>
 </template>
+<style scoped>
+img {
+  width: 86px;
+  height: 76px;
+  border-radius: 11px;
+}
+.excerpt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: min(54vw, 570px);
+}
+.note-text {
+  max-height: 32vh;
+  overflow: auto;
+}
+</style>

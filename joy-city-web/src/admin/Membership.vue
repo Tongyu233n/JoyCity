@@ -1,29 +1,38 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useCity } from '../stores/city'
-import { useDesk } from './desk'
+import { request } from '../api/account'
+import { useResource } from './desk'
 import { notify } from '../lib/local'
 import { defaultRules, validateRules } from '../data/membership'
-const s = useCity(),
-  d = useDesk()
+const { data: form, loading, error } = useResource('/membership/rules', defaultRules())
+const pending = ref(false)
 const actions = [
   ['sign', '每日签到'],
   ['checkin', '到店打卡'],
   ['purchase', '核销每满 1 元'],
 ] as const
-const form = ref(JSON.parse(JSON.stringify(s.db.rules)) as ReturnType<typeof defaultRules>)
-function save() {
-  if (!validateRules(form.value)) return notify('请使用非负整数，成长值门槛需从 0 依次递增')
-  s.db.rules = JSON.parse(JSON.stringify(form.value))
-  d.log('更新会员等级与积分规则')
-  notify('已保存，历史积分不变')
+async function save() {
+  if (!validateRules(form.value)) return notify('请检查各项积分及会员等级')
+  if (pending.value) return
+  pending.value = true
+  try {
+    await request('PUT', '/admin/membership', form.value)
+    notify('已更新平台会员规则')
+  } catch (e) {
+    notify((e as Error).message)
+  } finally {
+    pending.value = false
+  }
 }
 </script>
 <template>
-  <form class="stack" @submit.prevent="save">
+  <p v-if="error">{{ error }}</p>
+  <form v-else-if="!loading" class="stack" @submit.prevent="save">
     <section class="panel stack">
       <h2>积分规则</h2>
-      <p class="muted">仅影响保存后的签到、打卡和核销。成长值用于判断等级，消费积分时成长值保持不变。</p>
+      <p class="muted">
+        仅影响保存后的签到、打卡和核销。成长值用于判断等级，消费积分时成长值保持不变。
+      </p>
       <div class="tiles">
         <section class="list" v-for="[id, label] of actions" :key="id">
           <h3>{{ label }}</h3>
@@ -32,7 +41,7 @@ function save() {
               class="input"
               type="number"
               min="0"
-              max="99999"
+              max="1000"
               v-model.number="form[id].points"
               required
           /></label>
@@ -41,7 +50,7 @@ function save() {
               class="input"
               type="number"
               min="0"
-              max="99999"
+              max="1000"
               v-model.number="form[id].growth"
               required
           /></label>
@@ -60,7 +69,7 @@ function save() {
               class="input"
               type="number"
               min="0"
-              max="99999"
+              max="1000"
               v-model.number="item.min"
               :readonly="i === 0"
               required
