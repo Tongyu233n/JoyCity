@@ -3,9 +3,9 @@ import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Gift, Ticket, AlarmClock, CalendarCheck } from '@lucide/vue'
 import { useSettings } from '../stores/settings'
-import { useCity, toggle } from '../stores/city'
+import { useCity } from '../stores/city'
 import { money, timeLabel, countdown, at, weekDay } from '../lib/date'
-import { notify } from '../lib/local'
+
 const s = useCity(),
   p = useSettings(),
   r = useRoute()
@@ -23,7 +23,7 @@ const calendar = computed(() => {
 const pending = (id: string) => s.claims.some((c) => c.batch === id && c.status === '排队中')
 const owned = (id: string) => s.me.wallet.some((c) => c.id === id)
 function reminder(id: string) {
-  notify(toggle(s.me.reminders, id) ? '已开启开抢提醒' : '已取消提醒')
+  void s.remind(id)
 }
 </script>
 <template>
@@ -42,7 +42,8 @@ function reminder(id: string) {
         <b><Gift :size="20" /> 我的积分</b>
         <h1>{{ s.points }} <small>可用</small></h1>
         <span
-          >{{ s.me.signs.length }} 天签到 · {{ s.membership.level.name }} · 成长值 {{ s.growth }}</span
+          >{{ s.me.signs.length }} 天签到 · {{ s.membership.level.name }} · 成长值
+          {{ s.growth }}</span
         >
       </div>
       <button class="primary" @click="s.sign" :disabled="s.me.signs.includes(p.today)">
@@ -107,8 +108,7 @@ function reminder(id: string) {
         <h2>最近领取记录</h2>
         <div class="between" v-for="c of s.claims.slice(0, 5)" :key="c.id">
           <span
-            >{{ s.db.coupons.find((x) => x.id === c.batch)?.title }}
-            <small>{{ timeLabel(c.created) }}</small></span
+            >{{ c.title }} <small>{{ timeLabel(c.created) }}</small></span
           ><span class="badge">{{ c.status }}{{ c.reason ? ' · ' + c.reason : '' }}</span>
         </div>
       </section>
@@ -119,7 +119,8 @@ function reminder(id: string) {
             <b class="price">{{ money(c.discount) }}</b>
           </div>
           <p>满 {{ money(c.threshold) }} 使用 · 有效期至 {{ c.until }}</p>
-          <RouterLink v-if="c.order" class="ghost" :to="'/orders/' + c.order">查看关联订单</RouterLink
+          <RouterLink v-if="c.order" class="ghost" :to="'/orders/' + c.order"
+            >查看关联订单</RouterLink
           ><small v-else-if="c.until < p.today">已过期</small
           ><RouterLink class="primary" v-else :to="c.shop ? '/shop/' + c.shop : '/shops'"
             >去使用</RouterLink
@@ -133,7 +134,9 @@ function reminder(id: string) {
     <div class="tiles two" v-else>
       <div class="panel between coupon" v-for="c of coupons" :key="c.id">
         <div class="value">
-          <b class="price">{{ money(c.discount) }}</b><small>满 {{ money(c.threshold) }} 可用</small>
+          <b class="price">{{ money(c.discount) }}</b><small
+            >满 {{ money(c.threshold) }} 可用</small
+          >
         </div>
         <div class="list">
           <h3>{{ c.title }}</h3>

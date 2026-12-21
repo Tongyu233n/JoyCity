@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, onMounted } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
   Sun,
@@ -53,7 +53,12 @@ watch(
   },
   { immediate: true },
 )
-onMounted(auth.restore)
+watch(
+  () => auth.owner,
+  (x) => {
+    if (x === 'guest' && route.path !== '/login') void router.replace('/me')
+  },
+)
 function back() {
   const previous = router.options.history.state.back
   if (previous) router.back()
@@ -87,7 +92,9 @@ function back() {
         />
       </form>
       <div class="nav-tools">
-        <RouterLink class="mobile-icon" to="/search" aria-label="搜索"><Search :size="20" /></RouterLink>
+        <RouterLink class="mobile-icon" to="/search" aria-label="搜索"
+          ><Search :size="20"
+        /></RouterLink>
         <RouterLink to="/messages" class="desktop-icon" aria-label="消息中心" title="消息中心"
           ><Bell :size="20" /><i v-if="unread" /><span>消息中心</span></RouterLink
         >
@@ -126,16 +133,35 @@ function back() {
     <div class="crumb" v-if="!['/', '/circle', '/search'].includes(route.path)">
       <button @click="back"><ArrowLeft :size="16" />返回</button><span>/</span>{{ route.name }}
     </div>
-    <RouterView :key="settings.city + (route.path === '/search' ? route.path : route.fullPath)" />
+    <div class="panel between" role="alert" v-if="store.error || store.personalError">
+      {{ store.error || store.personalError }}
+      <button class="light" @click="store.reload()">重新加载</button>
+    </div>
+    <div
+      class="empty"
+      v-if="
+        (store.loading || store.personalPending || auth.pending) &&
+        !['/', '/login', '/venues'].includes(route.path)
+      "
+    >
+      正在加载…
+    </div>
+    <RouterView
+      v-else
+      :key="settings.city + (route.path === '/search' ? route.path : route.fullPath)"
+    />
   </main>
   <footer class="wrap site-footer">
     <span>悦享同城 · {{ settings.city }}</span>
     <div>
-      <RouterLink to="/map">生活地图</RouterLink><RouterLink to="/subscriptions">生活订阅</RouterLink><RouterLink to="/messages">消息中心</RouterLink>
+      <RouterLink to="/map">生活地图</RouterLink
+      ><RouterLink to="/subscriptions">生活订阅</RouterLink
+      ><RouterLink to="/messages">消息中心</RouterLink>
     </div>
   </footer>
   <nav class="bottom">
-    <RouterLink to="/"><House />首页</RouterLink><RouterLink to="/circle"><Compass />悦享圈</RouterLink
+    <RouterLink to="/"><House />首页</RouterLink
+    ><RouterLink to="/circle"><Compass />悦享圈</RouterLink
     ><RouterLink class="publish" to="/write" aria-label="发笔记"><Plus /></RouterLink
     ><RouterLink to="/messages"><MessageCircle /><i v-if="unread" />消息</RouterLink
     ><RouterLink to="/me"><CircleUserRound />我的</RouterLink>

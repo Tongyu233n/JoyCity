@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, computed, onUnmounted, watch } from 'vue'
-import { ArrowRight, Pause, Play, ChevronDown, CloudSun, ChevronRight } from '@lucide/vue'
+import { ArrowRight, Pause, Play, ChevronDown, ChevronRight } from '@lucide/vue'
 import { useSettings, cities } from '../stores/settings'
 import { useVenue } from '../stores/venue'
 import { clock, orderLink } from '../api/venue'
 import { useCity } from '../stores/city'
 import { dayKey, dayLabel, weekDay } from '../lib/date'
-import { slotLabel } from '../data/trade'
+import CityWeather from './CityWeather.vue'
+import { clockMinutes } from '../lib/places'
 import Landmark from './Landmark.vue'
 
 const p = useSettings(),
@@ -30,7 +31,8 @@ function move(n: number) {
 function reset() {
   clearInterval(timer)
   timer = window.setInterval(() => {
-    if (!document.hidden && !paused.value) move(index.value + 1)
+    if (!document.hidden && !paused.value && !document.activeElement?.closest('.banner .copy'))
+      move(index.value + 1)
   }, 5000)
 }
 reset()
@@ -55,8 +57,11 @@ const reservation = computed(() =>
   ),
 )
 const booking = computed(() =>
-  s.orders.find((o) => o.slot && o.day === day.value && ['待核销', '待支付'].includes(o.status)),
+  s.orders.find(
+    (o) => o.city === p.city && o.day === day.value && ['待核销', '待支付'].includes(o.status),
+  ),
 )
+const plan = computed(() => s.itinerary.find((x) => x.day === day.value))
 </script>
 <template>
   <div class="feature">
@@ -74,16 +79,19 @@ const booking = computed(() =>
           :key="article.cover"
           class="banner-photo"
           :src="article.cover"
-          :alt="article.title + '封面'" /><Landmark v-else
+          :alt="article.title + '封面'" /><Landmark
+          v-else
+          :category="article?.category"
+          :key="article?.category"
       /></Transition>
       <label
         >{{ p.city }} <ChevronDown :size="15" /><select aria-label="横幅切换城市" v-model="p.city">
           <option v-for="c of cities">{{ c }}</option>
         </select></label
       >
-      <Transition name="slide"
+      <Transition name="slide" mode="out-in"
         ><div class="copy" :key="article?.id">
-          <h1>{{ article?.title || '悦享同城' }}</h1>
+          <h1 :title="article?.title">{{ article?.title || '悦享同城' }}</h1>
           <p>{{ article?.subtitle || '发现身边的美好' }}</p>
           <RouterLink class="primary" :to="article ? '/article/' + article.id : '/explore'"
             >了解详情 <ArrowRight :size="17"
@@ -124,10 +132,7 @@ const booking = computed(() =>
           <span>{{ weekDay(d) }}</span>{{ d === p.today ? '今' : Number(d.slice(-2)) }}
         </button>
       </div>
-      <div class="weather" title="天气与空气质量">
-        <CloudSun :size="21" />{{ p.place.sky }} {{ p.place.temperature }}°C
-        <span>空气质量 {{ p.place.air <= 50 ? '优' : '良' }} {{ p.place.air }}</span>
-      </div>
+      <CityWeather />
       <RouterLink :to="latest ? '/article/' + latest.id : '/news'"
         ><b>快讯</b><span>{{ latest?.subtitle || '暂无新消息' }}</span
         ><ChevronRight :size="15"
@@ -138,19 +143,21 @@ const booking = computed(() =>
             ? orderLink(reservation.id)
             : booking
               ? '/orders/' + booking.id
-              : day >= p.today
-                ? '/venues?day=' + day
+              : plan || day >= p.today
+                ? '/explore?day=' + day
                 : '/bookings'
         "
-        ><b>预约</b
+        ><b>行程</b
         ><span>{{
           reservation
             ? clock(reservation.start) + ' ' + reservation.venue + ' · ' + reservation.court
-            : booking?.slot
-              ? slotLabel(booking.slot)
-              : day >= p.today
-                ? '当天暂无安排，去选场'
-                : '当天暂无安排'
+            : booking
+              ? booking.title
+              : plan
+                ? clockMinutes(plan.minutes) + ' ' + plan.name
+                : day >= p.today
+                  ? '当天暂无安排，添加行程'
+                  : '当天暂无安排'
         }}</span
         ><ChevronRight :size="15"
       /></RouterLink>
@@ -268,8 +275,7 @@ select {
   padding: 19px;
   font-size: 13px;
 }
-.calendar a,
-.weather {
+.calendar a:not(.climate) {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -283,15 +289,6 @@ select {
 }
 .calendar b {
   color: var(--deep);
-}
-.weather {
-  background: var(--soft);
-  border-radius: 12px;
-  padding: 10px 12px;
-  color: var(--deep);
-}
-.weather span {
-  margin-left: auto;
 }
 .week {
   display: grid;
@@ -394,9 +391,6 @@ select {
   }
   .calendar {
     font-size: 13px;
-  }
-  .weather {
-    padding: 6px 12px;
   }
 }
 </style>

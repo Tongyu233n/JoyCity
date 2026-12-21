@@ -1,9 +1,9 @@
-import { at, dayKey, inDateRange } from '../lib/date.ts'
+import type { Entry } from '../api/venue.ts'
+import { dayKey } from '../lib/date.ts'
 
 export type Status = '待支付' | '拼团中' | '待核销' | '已完成' | '已取消' | '已退款'
 export interface Order {
   id: string
-  owner: string
   title: string
   shop: string
   shopName: string
@@ -14,14 +14,17 @@ export interface Order {
   status: Status
   created: number
   expires: number
-  offered?: boolean
   paid?: number
   refund?: number
   used?: number
-  slot?: string
   day?: string
   group?: '开团' | '参团'
   leader?: string
+  reviewRating?: number
+  reviewContent?: string
+  reviewReply?: string
+  teamId?: string
+  city?: string
 }
 export interface Coupon {
   id: string
@@ -45,45 +48,6 @@ export interface Wallet {
   until: string
   order?: string
 }
-export function defaultCoupons(): Coupon[] {
-  return [
-    {
-      id: 'hundred',
-      title: '悦享星期五 · 城市券',
-      threshold: 20000,
-      discount: 10000,
-      stock: 120,
-      flash: true,
-    },
-    {
-      id: 'dinner',
-      title: '火候炭烤 · 双人晚餐',
-      threshold: 10000,
-      discount: 3000,
-      shop: 'grill',
-      stock: 64,
-    },
-    { id: 'coffee', title: '木与光 · 下午茶', threshold: 3000, discount: 800, shop: 'cafe', stock: 256 },
-    { id: 'any', title: '全城通用立减券', threshold: 2000, discount: 500, stock: 150 },
-    {
-      id: 'reward',
-      title: '积分专享 · 全城通用',
-      threshold: 3000,
-      discount: 1000,
-      stock: 240,
-      cost: 100,
-    },
-    {
-      id: 'reward2',
-      title: '积分专享 · 餐饮券',
-      threshold: 10000,
-      discount: 2000,
-      stock: 80,
-      cost: 260,
-      shop: 'grill',
-    },
-  ]
-}
 export function eligible(c: Wallet, shop: string, price: number, now: number) {
   return !c.order && c.until >= dayKey(now) && (!c.shop || c.shop === shop) && price >= c.threshold
 }
@@ -98,32 +62,51 @@ export function canTransition(status: Status, next: Status) {
   }
   return allowed[status].includes(next)
 }
-export function totals(list: Order[], period: string) {
-  const match = (time?: number) => time != null && dayKey(time).startsWith(period)
-  const sum = (field: 'paid' | 'refund' | 'used') =>
-    list.reduce(
-      (n, o) => n + (match(o[field]) ? (field === 'used' ? o.price - o.amount : o.amount) : 0),
-      0,
-    )
-  return {
-    paid: sum('paid'),
-    refunded: sum('refund'),
-    saved: sum('used'),
-    count: list.filter((o) => match(o.used)).length,
+
+export type BillItem = {
+  id: string
+  city: string
+  name: string
+  category: '场馆' | '门票' | '套餐' | '拼团'
+  time: number
+  kind: '支付' | '退款' | '核销'
+  amount: number
+}
+// Use the time of each event, including refunds in a different month and later redemptions.
+export function billItems(orders: Order[], venues: Entry[] = []) {
+  const rows: BillItem[] = venues.map((v) => ({
+    id: String(v.orderId),
+    city: v.city,
+    name: v.venue,
+    category: '场馆',
+    time: Date.parse(v.created),
+    kind: v.kind === 'PAY' ? '支付' : v.kind === 'REFUND' ? '退款' : '核销',
+    amount: v.kind === 'USE' ? 0 : v.amount,
+  }))
+  for (const o of orders) {
+    const item = {
+      id: o.id,
+      city: o.city || '',
+      name: o.shopName + ' · ' + o.title,
+      category: (o.day ? '门票' : o.group ? '拼团' : '套餐') as BillItem['category'],
+    }
+    if (o.paid) rows.push({ ...item, time: o.paid, kind: '支付', amount: o.amount })
+    if (o.refund) rows.push({ ...item, time: o.refund, kind: '退款', amount: o.amount })
+    if (o.used)
+      rows.push({ ...item, time: o.used, kind: '核销', amount: Math.max(0, o.price - o.amount) })
   }
+  return rows.sort((a, b) => b.time - a.time)
 }
-export const hours = Array.from({ length: 13 }, (_, i) => i + 9)
-export function validSlot(slot: string, now: number) {
-  const [day, court, hour] = slot.split('/')
-  return (
-    slot.split('/').length === 3 &&
-    inDateRange(day, now, 6) &&
-    /^[1-4]$/.test(court) &&
-    hours.some((h) => String(h) === hour) &&
-    at(day, Number(hour)) > now
-  )
-}
-export function slotLabel(slot: string) {
-  const [, court, hour] = slot.split('/')
-  return court + ' 号场 · ' + hour + ':00 – ' + (Number(hour) + 1) + ':00'
+export function summarize(rows: BillItem[], prefix: string) {
+  const result = { paid: 0, refunded: 0, saved: 0, count: 0 }
+  for (const e of rows) {
+    if (!dayKey(e.time).startsWith(prefix)) continue
+    if (e.kind === '支付') result.paid += e.amount
+    else if (e.kind === '退款') result.refunded += e.amount
+    else {
+      result.saved += e.amount
+      result.count++
+    }
+  }
+  return result
 }

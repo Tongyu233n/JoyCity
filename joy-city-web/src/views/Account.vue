@@ -16,16 +16,15 @@ import {
   LogOut,
   Settings2,
 } from '@lucide/vue'
-import { useCity, toggle } from '../stores/city'
+import ImagePicker from '../components/ImagePicker.vue'
+import { useCity } from '../stores/city'
 import { useSettings } from '../stores/settings'
 import { useAuth } from '../stores/auth'
 import { useVenue } from '../stores/venue'
-import { orderLink, when, venueApi, type Entry } from '../api/venue'
-import { dayKey } from '../lib/date'
-import { account, type Visit } from '../api/account'
-import { money, timeLabel } from '../lib/date'
+import { orderLink, when } from '../api/venue'
+import { account } from '../api/account'
+import { timeLabel } from '../lib/date'
 import { notify } from '../lib/local'
-import { totals } from '../data/trade'
 const s = useCity(),
   p = useSettings(),
   a = useAuth(),
@@ -36,6 +35,7 @@ const path = r.path
 const menus = [
   ['我的订单', '/orders', ClipboardList],
   ['我的预约', '/bookings', CalendarDays],
+  ['我的行程', '/explore', CalendarDays],
   ['我的券包', '/wallet', Ticket],
   ['生活账单', '/bills', WalletCards],
   ['收藏与关注', '/saved', Heart],
@@ -43,7 +43,7 @@ const menus = [
   ['积分商城', '/points', Gift],
   ['生活订阅', '/subscriptions', Bell],
   ['消息中心', '/messages', MessageCircle],
-  ['我的笔记', '/circle', NotebookPen],
+  ['我的笔记', '/circle?mine=1', NotebookPen],
   ['编辑资料', '/profile', Settings2],
 ] as const
 const avatarFailed = ref(false)
@@ -56,100 +56,34 @@ const nick = ref(''),
   avatar = ref(''),
   saving = ref(false),
   error = ref('')
-const history = ref<Visit[]>([]),
-  page = ref(1),
-  total = ref(0)
-const personal = computed(() => s.notes.filter((x) => x.owner === a.owner))
+const avatarId = ref<number | null>(),
+  uploading = ref(false)
 const recent = computed(() =>
   s.me.history.map((k) => s.shops.find((x) => x.id === k)).filter((x) => !!x),
 )
 const saved = computed(() => s.notes.filter((n) => s.me.bookmarks.includes(n.id)))
-const period = ref(p.today.slice(0, 7)),
-  annual = ref(false)
-const month = computed(() => (annual.value ? period.value.slice(0, 4) : period.value))
-const year = computed(() => Number(month.value.slice(0, 4)))
-const ledger = ref<Entry[]>([]),
-  ledgerError = ref('')
-watch(
-  [year, () => a.profile?.id],
-  async ([y, user], _, cleanup) => {
-    let skip = false
-    cleanup(() => {
-      skip = true
-    })
-    ledger.value = []
-    ledgerError.value = ''
-    if (!user || path !== '/bills' || !y) return
-    try {
-      const result = await venueApi.ledger(y)
-      if (!skip) ledger.value = result
-    } catch (e) {
-      if (!skip) ledgerError.value = (e as Error).message
-    }
-  },
-  { immediate: true },
-)
-const entries = computed(() =>
-  ledger.value.filter((row) => dayKey(Date.parse(row.created)).startsWith(month.value)),
-)
-const venueTotal = computed(() =>
-  entries.value.reduce((sum, row) => sum + (row.kind === 'REFUND' ? -row.amount : row.amount), 0),
-)
-const sums = computed(() => totals(s.orders, month.value))
-const breakdown = computed(() =>
-  Array.from({ length: 12 }, (_, i) => {
-    const prefix = month.value.slice(0, 4) + '-' + String(i + 1).padStart(2, '0')
-    return { prefix, totals: totals(s.orders, prefix) }
-  }),
-)
-const billRows = computed(() =>
-  s.orders.filter((o) =>
-    [o.paid, o.refund, o.used].some(
-      (t) => t && new Date(t + 8 * 3600000).toISOString().startsWith(month.value),
-    ),
-  ),
-)
 const onlyUnread = ref(false)
 const notices = computed(() => v.data?.notices.filter((n) => !onlyUnread.value || !n.read) || [])
 const messages = computed(() => s.me.inbox.filter((n) => !onlyUnread.value || !n.read))
 watch(
-  [() => a.profile, page],
-  async ([user, current]) => {
-    if (!user) {
-      history.value = []
-      total.value = 0
-      nick.value = ''
-      avatar.value = ''
-      return
-    }
-    nick.value = user.nickname
-    avatar.value = user.avatar || ''
-    if (path !== '/history') return
-    const owner = a.owner
-    error.value = ''
-    try {
-      const response = await account.history(current)
-      if (owner === a.owner && current === page.value) {
-        history.value = response.items
-        total.value = response.total
-      }
-    } catch (e) {
-      if (owner === a.owner && current === page.value) error.value = (e as Error).message
-    }
+  () => a.profile,
+  (user) => {
+    nick.value = user?.nickname || ''
+    avatar.value = user?.avatar || ''
+    avatarId.value = undefined
   },
   { immediate: true },
 )
 async function save() {
   if (!nick.value || saving.value) return
-  if (avatar.value && (!/^(https:\/\/|\/(?!\/))/i.test(avatar.value) || avatar.value.includes('\\')))
-    return notify('请填写 HTTPS 地址或本站路径')
   saving.value = true
   error.value = ''
   try {
     const owner = a.owner
-    const user = await account.edit(nick.value, avatar.value)
+    const user = await account.edit(nick.value, avatarId.value)
     if (owner !== a.owner) return
     a.profile = user
+    await s.loadCatalog()
     notify('资料已保存')
     router.replace('/me')
   } catch (e) {
@@ -160,7 +94,7 @@ async function save() {
 }
 function markAll() {
   if (v.unread) void v.read()
-  for (const msg of s.me.inbox) msg.read = true
+  void s.readMessage()
 }
 </script>
 <template>
@@ -185,8 +119,11 @@ function markAll() {
           </p>
         </div>
       </div>
-      <RouterLink class="primary" to="/login" v-if="!a.profile && !a.pending">登录 / 注册</RouterLink
-      ><button v-if="a.profile" @click="a.logout" class="ghost"><LogOut :size="16" />退出登录</button>
+      <RouterLink class="primary" to="/login" v-if="!a.profile && !a.pending"
+        >登录 / 注册</RouterLink
+      ><button v-if="a.profile" @click="a.logout" class="ghost">
+        <LogOut :size="16" />退出登录
+      </button>
     </section>
     <div v-if="a.error" class="err">{{ a.error }} <button @click="a.restore">重新连接</button></div>
     <div class="account-totals panel">
@@ -208,17 +145,7 @@ function markAll() {
       >
     </div>
     <div class="menus">
-      <RouterLink
-        v-for="[name, url, icon] in menus"
-        class="panel between"
-        :to="
-          name === '我的笔记'
-            ? personal.length
-              ? '/author/' + encodeURIComponent(personal[0].author)
-              : '/write'
-            : url
-        "
-      >
+      <RouterLink v-for="[name, url, icon] in menus" class="panel between" :to="url">
         <span class="line"><component :is="icon" :size="20" class="accent" />{{ name }}</span
         ><ChevronRight :size="16"
       /></RouterLink>
@@ -230,15 +157,19 @@ function markAll() {
       <label class="field"
         >昵称<input v-model.trim="nick" required maxlength="180" class="input"
       /></label>
-      <label class="field"
-        >头像地址<input
-          v-model.trim="avatar"
-          maxlength="180"
-          class="input"
-          placeholder="HTTPS 地址或以 / 开头的本站路径"
-      /></label>
+      <ImagePicker
+        label="上传头像"
+        :src="avatar"
+        @change="
+          (id, url) => {
+            avatarId = id
+            avatar = url
+          }
+        "
+        @pending="uploading = $event"
+      />
       <p class="err" v-if="error">{{ error }}</p>
-      <button class="primary" :disabled="saving || !nick">保存修改</button>
+      <button class="primary" :disabled="saving || uploading || !nick">保存修改</button>
     </form>
     <div class="empty" v-else>
       登录后可修改资料<RouterLink class="primary" to="/login">前往登录</RouterLink>
@@ -272,7 +203,7 @@ function markAll() {
       v-for="msg of messages"
       :key="msg.id"
       :to="msg.path"
-      @click="msg.read = true"
+      @click="!msg.read && s.readMessage(msg.id)"
       class="panel list"
       ><div class="between">
         <h3><span v-if="!msg.read" class="accent">● </span>{{ msg.title }}</h3>
@@ -286,11 +217,15 @@ function markAll() {
   <div class="narrow stack" v-else-if="path === '/subscriptions'">
     <h1>{{ p.city }} · 生活订阅</h1>
     <div class="panel stack">
-      <div v-for="item of ['区域快讯', '优惠活动', '场馆提醒']" class="between">
+      <div v-for="item of ['区域快讯', '优惠活动', '关注动态']" class="between">
         <div class="list">
           <h3>{{ item }}</h3>
           <small>{{
-            item === '区域快讯' ? '城市公告' : item === '优惠活动' ? '新券与活动上线' : '候补时段释放'
+            item === '区域快讯'
+              ? '城市公告'
+              : item === '优惠活动'
+                ? '新券与活动上线'
+                : '订阅作者的新笔记'
           }}</small>
         </div>
         <button
@@ -298,7 +233,7 @@ function markAll() {
           role="switch"
           :aria-label="item"
           :aria-checked="s.me.subscriptions.includes(item)"
-          @click="toggle(s.me.subscriptions, item)"
+          @click="s.subscribe(item)"
         >
           <i />
         </button>
@@ -306,8 +241,11 @@ function markAll() {
     </div>
     <section class="panel list">
       <h3>开抢提醒</h3>
-      <div v-for="item of s.db.coupons.filter((x) => s.me.reminders.includes(x.id))" class="between">
-        {{ item.title }}<button class="accent" @click="toggle(s.me.reminders, item.id)">取消提醒</button>
+      <div
+        v-for="item of s.db.coupons.filter((x) => s.me.reminders.includes(x.id))"
+        class="between"
+      >
+        {{ item.title }}<button class="accent" @click="s.remind(item.id)">取消提醒</button>
       </div>
       <RouterLink to="/coupons" class="accent">前往抢券中心 →</RouterLink>
     </section>
@@ -334,9 +272,9 @@ function markAll() {
       </section>
       <section class="panel stack">
         <h2>关注 · {{ s.me.following.length }}</h2>
-        <div class="between" v-for="name in s.me.following">
-          <RouterLink :to="'/author/' + encodeURIComponent(name)">{{ name }}</RouterLink><button
-            @click="toggle(s.me.following, name)"
+        <div class="between" v-for="author in s.me.authors">
+          <RouterLink :to="'/author/' + author.id">{{ author.name }}</RouterLink><button
+            @click="s.relate('FOLLOW', author.id)"
             class="muted"
           >
             取消关注
@@ -348,7 +286,7 @@ function markAll() {
   <div v-else-if="path === '/history'" class="stack narrow">
     <div class="between">
       <h1>浏览历史</h1>
-      <button class="ghost" @click="s.me.history = []">清空浏览记录</button>
+      <button class="ghost" @click="s.clearHistory()">清空浏览记录</button>
     </div>
     <RouterLink v-for="x in recent" class="panel between" :to="'/shop/' + x.id"
       >{{ x.name }}<ChevronRight
@@ -356,87 +294,6 @@ function markAll() {
     <div v-if="!recent.length" class="empty">
       暂无浏览记录<RouterLink class="light" to="/shops">逛逛商家</RouterLink>
     </div>
-    <div v-if="a.profile" class="panel stack">
-      <h2>账号访问记录</h2>
-      <p v-if="error" class="err">{{ error }}</p>
-      <p v-for="v of history">
-        门店 {{ v.targetId }} · {{ v.kind === 'VIEW' ? '浏览' : '点击' }} ·
-        {{ timeLabel(Date.parse(v.createdAt)) }}
-      </p>
-      <p v-if="!total && !error">暂无记录</p>
-      <div class="line" v-if="total > 20">
-        <button :disabled="page === 1" @click="page--">上一页</button>{{ page
-        }}<button :disabled="page * 20 >= total" @click="page++">下一页</button>
-      </div>
-    </div>
-  </div>
-  <div v-else-if="path === '/bills'" class="stack narrow">
-    <div class="between">
-      <h1>生活账单</h1>
-      <div class="actions">
-        <input
-          type="month"
-          class="pill"
-          aria-label="账单月份"
-          v-model="period"
-          :max="p.today.slice(0, 7)"
-          @change="period ||= p.today.slice(0, 7)"
-        /><button class="light" @click="annual = !annual">切到{{ annual ? '月' : '年' }}账单</button>
-      </div>
-    </div>
-    <section class="panel stack" v-if="a.profile">
-      <div class="between">
-        <h2>场馆预约 · 本期净支出</h2>
-        <b v-if="!ledgerError" class="price">{{ money(venueTotal) }}</b>
-      </div>
-      <p v-if="ledgerError" class="err">{{ ledgerError }}</p>
-      <p v-else-if="!entries.length" class="muted">本期暂无场馆流水</p>
-      <RouterLink
-        v-for="e of entries"
-        :key="e.orderId + e.kind"
-        :to="orderLink(e.orderId)"
-        class="between divider"
-      >
-        <span
-          >{{ e.city }} · {{ e.venue }} <small>#{{ e.orderId }}　{{ when(e.created) }}</small></span
-        ><b>{{
-          e.kind === 'USE' ? '到店核销' : (e.kind === 'PAY' ? '支付 ' : '退款 ') + money(e.amount)
-        }}</b>
-      </RouterLink>
-    </section>
-    <section class="panel user stack">
-      <p>{{ month }} · 消费净支出</p>
-      <h1>{{ money(sums.paid - sums.refunded) }}</h1>
-      <div class="between">
-        <span>实付 {{ money(sums.paid) }}</span
-        ><span>退款 {{ money(sums.refunded) }}</span
-        ><span>已核销 {{ sums.count }} 次</span><span>节省 {{ money(sums.saved) }}</span>
-      </div>
-    </section>
-    <section v-if="annual" class="panel stack">
-      <h2>月度明细</h2>
-      <button
-        class="between divider"
-        v-for="(row, i) of breakdown"
-        :key="row.prefix"
-        @click="
-          () => {
-            period = row.prefix
-            annual = false
-          }
-        "
-      >
-        <span>{{ i + 1 }} 月</span
-        ><small>实付 {{ money(row.totals.paid) }} · 退款 {{ money(row.totals.refunded) }}</small
-        ><b>净支出 {{ money(row.totals.paid - row.totals.refunded) }} ›</b>
-      </button>
-    </section>
-    <RouterLink v-for="o of billRows" class="between panel" :to="'/orders/' + o.id"
-      ><span>{{ o.title }} · {{ o.status }}</span
-      ><b>{{ money(o.amount) }}</b></RouterLink
-    >
-    <div class="empty" v-if="!billRows.length">本期暂无交易</div>
-    <small>按支付和退款实际发生时间统计，节省金额在核销后计入。</small>
   </div>
 </template>
 <style scoped>

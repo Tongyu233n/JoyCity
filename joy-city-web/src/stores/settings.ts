@@ -11,9 +11,6 @@ export const cityBook = {
     mall: '红旗街',
     spot: '净月潭',
     landmark: '长春站',
-    temperature: -9,
-    sky: '晴',
-    air: 32,
   },
   杭州: {
     park: '西湖',
@@ -21,9 +18,6 @@ export const cityBook = {
     mall: '武林广场',
     spot: '雷峰塔',
     landmark: '雷峰塔',
-    temperature: 12,
-    sky: '多云',
-    air: 61,
   },
   深圳: {
     park: '人才公园',
@@ -31,9 +25,6 @@ export const cityBook = {
     mall: '海岸城',
     spot: '世界之窗',
     landmark: '市中心天际线',
-    temperature: 22,
-    sky: '晴',
-    air: 29,
   },
   哈尔滨: {
     park: '太阳岛',
@@ -41,9 +32,6 @@ export const cityBook = {
     mall: '江畔路',
     spot: '冰雪大世界',
     landmark: '圣索菲亚教堂',
-    temperature: -15,
-    sky: '小雪',
-    air: 41,
   },
 }
 export type City = keyof typeof cityBook

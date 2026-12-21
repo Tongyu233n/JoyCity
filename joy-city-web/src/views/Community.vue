@@ -1,127 +1,214 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bookmark, Heart, Camera, Trash2, Send, Flag, MapPin, ImagePlus } from '@lucide/vue'
-import { useSettings } from '../stores/settings'
+import {
+  Share2,
+  Bookmark,
+  Heart,
+  Camera,
+  Trash2,
+  Send,
+  Flag,
+  MapPin,
+  ImagePlus,
+  ChevronRight,
+  ChevronLeft,
+  X,
+} from '@lucide/vue'
+import { useSettings, cities } from '../stores/settings'
 import { useAuth } from '../stores/auth'
-import { useCity, toggle } from '../stores/city'
-import { categories, photo, type Topic, type PhotoKey } from '../data/city'
+import { useCity, listNotes } from '../stores/city'
+import { categories, type Topic, type Note } from '../data/city'
 import { notify } from '../lib/local'
-import { key } from '../lib/date'
-import Missing from './Missing.vue'
+import { request, ApiError } from '../api/account'
+import { upload } from '../api/image'
 import Photo from '../components/Photo.vue'
+import Missing from './Missing.vue'
 const s = useCity(),
   a = useAuth(),
   p = useSettings(),
   r = useRoute(),
   router = useRouter()
-const note = computed(() => s.notes.find((x) => x.id === r.params.id))
-const author = computed(() => String(r.params.name || note.value?.author || ''))
-const works = computed(() => s.notes.filter((n) => n.author === author.value))
-const comments = computed(() => s.db.comments.filter((c) => c.note === r.params.id && !c.hidden))
+const cached = computed(() => s.notes.find((x) => x.id === r.params.id))
+const direct = ref<Note>(),
+  notFound = ref(false),
+  fetching = ref(!!r.params.id && !cached.value)
+const note = computed(() => (notFound.value ? undefined : cached.value || direct.value))
+const authorId = computed(() => String(r.params.name || note.value?.authorId || ''))
+const works = computed(() => s.notes.filter((n) => n.authorId === authorId.value))
+const author = computed(() => note.value?.author || works.value[0]?.author || '')
 const shop = computed(() => s.shops.find((x) => x.id === note.value?.shop))
+const gallery = computed(() => note.value?.images || []),
+  index = ref(0)
+const comments = ref<{ id: string; author: string; content: string; owner: string }[]>([])
 const reply = ref(''),
   flag = ref(''),
   reporting = ref(false),
   commentTarget = ref('')
-function report(comment = '') {
-  commentTarget.value = comment
-  flag.value = ''
-  reporting.value = true
-}
-const mutual = computed(() => {
-  const other = works.value.find((n) => n.owner)?.owner
-  const follows = other
-    ? s.db.customers[other]?.following || []
-    : ['小满在' + p.city, '圆圆吃不饱', '阿川的相机'].filter((name) => name !== author.value)
-  return s.me.following.filter(
-    (name) => follows.includes(name) && s.notes.some((n) => n.author === name),
-  )
-})
-const picture = ref(''),
-  title = ref(''),
+const title = ref(''),
   topic = ref<Topic>('美食'),
   content = ref(''),
-  store = ref(s.shops.find((x) => x.id === r.query.shop)?.id || '')
-const choices: PhotoKey[] = ['coffee', 'grill', 'lake', 'sky', 'forest', 'bread']
-const alias = computed(() => (a.profile ? '城市旅人 ' + a.profile.id : '我'))
-const processing = ref(false)
+  store = ref(String(r.query.shop || ''))
+const processing = ref(false),
+  files = ref<{ id: number; preview: string }[]>([]),
+  error = ref('')
+let alive = true
 async function readImage(ev: Event) {
   const input = ev.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
+  const selected = Array.from(input.files || [])
   input.value = ''
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)
-    return notify('请选择 5 MB 以内的 JPG、PNG 或 WebP')
+  if (!selected.length || processing.value) return
+  if (files.value.length + selected.length > 9) return notify('每篇笔记最多 9 张照片')
   processing.value = true
+  error.value = ''
   try {
-    const bitmap = await createImageBitmap(file)
-    const scale = Math.min(1, 960 / Math.max(bitmap.width, bitmap.height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-    const ctx = canvas.getContext('2d')!
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    bitmap.close()
-    picture.value = canvas.toDataURL('image/jpeg', 0.8)
-  } catch {
-    notify('图片读取失败，请更换文件')
+    for (const f of selected) {
+      const x = await upload(f)
+      if (!alive) {
+        URL.revokeObjectURL(x.preview)
+        break
+      }
+      files.value.push({ id: x.id, preview: x.preview })
+    }
+  } catch (e) {
+    error.value = (e as Error).message
   } finally {
     processing.value = false
   }
 }
-function publish() {
-  if (!picture.value || !content.value || !title.value || processing.value) return
-  const id = key()
-  s.publish({
-    id,
-    title: title.value,
-    author: alias.value,
-    topic: topic.value,
-    content: content.value,
-    shop: store.value || undefined,
-    likes: 0,
-    near: true,
-    height: 302,
-    image: picture.value,
-    owner: a.owner,
-  })
-  router.replace('/note/' + id)
+function drop(i: number) {
+  URL.revokeObjectURL(files.value.splice(i, 1)[0].preview)
 }
-function remove() {
-  if (!window.confirm('确认删除这篇笔记吗？')) return
-  s.db.publications = s.db.publications.filter((x) => x.id !== r.params.id || x.owner !== a.owner)
-  s.db.comments = s.db.comments.filter((x) => x.note !== r.params.id)
-  for (const person of Object.values(s.db.customers)) {
-    person.bookmarks = person.bookmarks.filter((id) => id !== r.params.id)
-    person.liked = person.liked.filter((id) => id !== r.params.id)
+function first(i: number) {
+  files.value.unshift(files.value.splice(i, 1)[0])
+}
+onUnmounted(() => {
+  alive = false
+  files.value.forEach((x) => URL.revokeObjectURL(x.preview))
+})
+async function publish() {
+  if (processing.value || !files.value.length) return
+  processing.value = true
+  error.value = ''
+  try {
+    const pic = new Image()
+    pic.src = files.value[0].preview
+    await pic.decode()
+    const result = await request<{ id: string }>('POST', '/notes', {
+      title: title.value,
+      content: content.value,
+      topic: topic.value,
+      shop: store.value ? Number(store.value) : null,
+      files: files.value.map((x) => x.id),
+      city: p.city,
+      height: Math.round(Math.min(440, Math.max(190, (306 * pic.height) / pic.width))),
+    })
+    await s.loadCatalog()
+    await router.replace('/note/' + result.id)
+    notify('笔记已发布')
+  } catch (e) {
+    error.value = (e as Error).message
+  } finally {
+    processing.value = false
   }
-  router.replace('/circle')
 }
-function comment() {
-  if (!reply.value || !note.value) return
-  s.db.comments.unshift({
-    id: key(),
-    owner: a.owner,
-    author: alias.value,
-    note: note.value.id,
-    content: reply.value,
-  })
-  if (note.value.owner && note.value.owner !== a.owner)
-    s.send('笔记收到新评论', reply.value, '/note/' + note.value.id, note.value.owner)
-  reply.value = ''
+async function remove() {
+  if (
+    note.value &&
+    confirm('删除这篇笔记和评论？') &&
+    (await s.act('/notes/' + note.value.id, undefined, 'DELETE', '已删除', true))
+  )
+    await router.replace('/circle')
 }
-function submitReport() {
-  if (!flag.value || !note.value) return
-  s.db.reports.unshift({
-    id: key(),
-    note: note.value.id,
-    comment: commentTarget.value || undefined,
-    reason: flag.value,
-    closed: false,
-  })
-  reporting.value = false
-  notify('举报已提交')
+async function load() {
+  if (!r.params.id) return
+  try {
+    comments.value = await request('GET', '/notes/' + r.params.id + '/comments', undefined, false)
+  } catch (e) {
+    notify((e as Error).message)
+  }
+}
+async function loadNote() {
+  if (!r.params.id) return
+  try {
+    const n = await request<Note>('GET', '/notes/' + r.params.id, undefined, false)
+    if (!alive) return
+    if (n.city && cities.includes(n.city) && p.city !== n.city) {
+      p.city = n.city
+      return
+    }
+    direct.value = listNotes([n])[0]
+    notFound.value = false
+    if (cached.value) Object.assign(cached.value, direct.value)
+    else if (n.city === p.city) s.notes.unshift(direct.value)
+    await load()
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) {
+      notFound.value = true
+      s.notes = s.notes.filter((x) => x.id !== r.params.id)
+    } else notify((e as Error).message)
+  } finally {
+    fetching.value = false
+  }
+}
+onMounted(loadNote)
+const shared = ref('')
+async function share() {
+  const url =
+    location.origin +
+    location.pathname +
+    '#/note/' +
+    note.value?.id +
+    '?city=' +
+    encodeURIComponent(p.city)
+  try {
+    await navigator.clipboard.writeText(url)
+    notify('笔记链接已复制')
+  } catch {
+    shared.value = url
+  }
+}
+async function comment() {
+  if (
+    reply.value &&
+    note.value &&
+    (await s.act(
+      '/notes/' + note.value.id + '/comments',
+      { content: reply.value },
+      'POST',
+      '',
+      true,
+    ))
+  ) {
+    reply.value = ''
+    await load()
+  }
+}
+async function erase(id: string) {
+  if (await s.act('/comments/' + id, undefined, 'DELETE', '已删除', true)) await load()
+}
+function report(id = '') {
+  if (!s.requireLogin()) return
+  flag.value = ''
+  commentTarget.value = id
+  reporting.value = true
+}
+async function submitReport() {
+  if (
+    note.value &&
+    flag.value &&
+    (await s.act(
+      '/reports',
+      {
+        kind: commentTarget.value ? 'COMMENT' : 'NOTE',
+        targetId: Number(commentTarget.value || note.value.id),
+        reason: flag.value,
+      },
+      'POST',
+      '举报已提交',
+    ))
+  )
+    reporting.value = false
 }
 </script>
 <template>
@@ -163,26 +250,41 @@ function submitReport() {
         >
       </div>
       <div class="panel stack">
-        <h3>笔记封面</h3>
-        <label class="upload"
-          ><Photo class="preview" v-if="picture" :src="picture" alt="笔记预览" /><span class="line"
-            ><ImagePlus :size="18" />{{ picture ? '更换图片' : '选择照片' }}</span
-          >
-          <input type="file" accept="image/jpeg,image/png,image/webp" @change="readImage"
-        /></label>
-        <small>选择封面</small>
-        <div class="samples">
-          <button
-            v-for="name of choices"
-            :aria-label="'封面 ' + name"
-            :class="{ picked: picture === photo(name) }"
-            type="button"
-            @click="picture = photo(name)"
-          >
-            <Photo :src="photo(name)" :alt="name" />
-          </button>
+        <div class="between">
+          <h3>照片 · {{ files.length }} / 9</h3>
+          <small>第一张作为封面</small>
         </div>
-        <button class="primary" :disabled="!title || !content || !picture || processing">
+        <div class="gallery-edit" v-if="files.length">
+          <div v-for="(x, i) of files" :key="x.id">
+            <img :src="x.preview" :alt="'照片 ' + (i + 1)" />
+            <button
+              type="button"
+              class="remove-img"
+              :aria-label="'移除第' + (i + 1) + '张'"
+              @click="drop(i)"
+            >
+              <X :size="15" />
+            </button>
+            <button type="button" @click="first(i)" :disabled="!i">
+              {{ i ? '设为封面' : '封面' }}
+            </button>
+          </div>
+        </div>
+        <label v-if="files.length < 9" class="upload"
+          ><span class="line"
+            ><ImagePlus :size="18" />{{ processing ? '正在上传…' : '选择照片' }}</span
+          >
+          <small>支持多选，最多 9 张</small>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            :disabled="processing"
+            @change="readImage"
+          />
+        </label>
+        <p role="alert" v-if="error" class="err">{{ error }}</p>
+        <button class="primary" :disabled="!title || !content || !files.length || processing">
           <Send :size="16" />发布笔记
         </button>
       </div>
@@ -193,41 +295,46 @@ function submitReport() {
       <h1>
         {{ author }} <small>· {{ works.length }} 篇笔记</small>
       </h1>
-      <button v-if="author !== alias" class="primary" @click="toggle(s.me.following, author)">
-        {{ s.me.following.includes(author) ? '已关注' : '＋ 关注' }}
+      <button
+        v-if="works[0]?.owner !== a.owner"
+        class="primary"
+        @click="s.relate('FOLLOW', authorId)"
+      >
+        {{ s.me.following.includes(authorId) ? '已关注' : '＋ 关注' }}
       </button>
     </div>
     <div class="tiles">
       <RouterLink v-for="n in works" class="panel list" :to="'/note/' + n.id"
         ><Photo :src="n.image" :alt="n.title" class="preview" />
         <h3>{{ n.title }}</h3>
-        <small>{{ n.topic }} · {{ n.likes + Number(s.me.liked.includes(n.id)) }} 赞</small></RouterLink
+        <small>{{ n.topic }} · {{ n.likes }} 赞</small></RouterLink
       >
     </div>
-    <section class="panel list" v-if="author !== alias">
-      <h3>共同关注 · {{ mutual.length }}</h3>
-      <div class="actions">
-        <RouterLink
-          v-for="name in mutual"
-          :key="name"
-          class="light"
-          :to="'/author/' + encodeURIComponent(name)"
-          >{{ name }}</RouterLink
-        >
-        <p class="muted" v-if="!mutual.length">暂无共同关注</p>
-      </div>
-    </section>
   </div>
   <article v-else-if="note" class="note panel">
-    <Photo class="cover" :src="note.image" :alt="note.title" priority />
+    <div class="gallery">
+      <Photo class="cover" :src="gallery[index] || note.image" :alt="note.title" priority />
+      <div v-if="gallery.length > 1" class="gallery-tools">
+        <button
+          aria-label="上一张照片"
+          @click="index = (index + gallery.length - 1) % gallery.length"
+        >
+          <ChevronLeft />
+        </button>
+        <span>{{ index + 1 }} / {{ gallery.length }}</span>
+        <button aria-label="下一张照片" @click="index = (index + 1) % gallery.length">
+          <ChevronRight />
+        </button>
+      </div>
+    </div>
     <div class="body stack">
       <div class="between">
-        <RouterLink :to="'/author/' + encodeURIComponent(author)" class="line"
+        <RouterLink :to="'/author/' + authorId" class="line"
           ><b class="avatar">{{ author[0] }}</b
           >{{ author }}</RouterLink
         >
-        <button v-if="note.owner !== a.owner" class="light" @click="toggle(s.me.following, author)">
-          {{ s.me.following.includes(author) ? '已关注' : '＋ 关注' }}
+        <button v-if="note.owner !== a.owner" class="light" @click="s.relate('FOLLOW', authorId)">
+          {{ s.me.following.includes(authorId) ? '已关注' : '＋ 关注' }}
         </button>
         <button v-else @click="remove" class="ghost"><Trash2 :size="15" />删除</button>
       </div>
@@ -241,21 +348,29 @@ function submitReport() {
         <button
           class="ghost"
           :aria-pressed="s.me.liked.includes(note.id)"
-          @click="toggle(s.me.liked, note.id)"
+          @click="s.relate('LIKE', note.id)"
         >
-          <Heart :size="17" />{{ note.likes + Number(s.me.liked.includes(note.id)) }}
+          <Heart :size="17" />{{ note.likes }}
         </button>
         <button
           class="ghost"
           :aria-pressed="s.me.bookmarks.includes(note.id)"
-          @click="toggle(s.me.bookmarks, note.id)"
+          @click="s.relate('NOTE', note.id)"
         >
           <Bookmark :size="17" />{{ s.me.bookmarks.includes(note.id) ? '已收藏' : '收藏' }}
         </button>
+        <button class="ghost" @click="share"><Share2 :size="16" />分享</button>
         <button class="muted" v-if="!note.owner || note.owner !== a.owner" @click="report()">
           <Flag :size="15" /> 举报
         </button>
       </div>
+      <label v-if="shared" class="field"
+        >分享链接<input
+          readonly
+          :value="shared"
+          class="input"
+          @focus="($event.target as HTMLInputElement).select()"
+      /></label>
       <form v-if="reporting" class="line" @submit.prevent="submitReport">
         <strong>举报{{ commentTarget ? '评论' : '笔记' }}</strong
         ><input
@@ -283,7 +398,7 @@ function submitReport() {
           <b>{{ c.author }}</b><button
             v-if="c.owner === a.owner"
             class="muted"
-            @click="s.db.comments = s.db.comments.filter((v) => v.id !== c.id)"
+            @click="erase(c.id)"
           >
             删除</button
           ><button v-else class="muted" @click="report(c.id)">举报评论</button>
@@ -293,9 +408,61 @@ function submitReport() {
       <RouterLink class="accent" to="/write"><Camera :size="16" /> 分享我的城市生活</RouterLink>
     </div>
   </article>
+  <div class="empty" v-else-if="fetching">正在读取笔记…</div>
   <Missing v-else />
 </template>
 <style scoped>
+.gallery {
+  background: #171c20;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  position: relative;
+}
+.gallery-tools {
+  display: flex;
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 16px;
+  align-items: center;
+  background: #0009;
+  color: white;
+  border-radius: 24px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.gallery-edit {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.gallery-edit div {
+  position: relative;
+  text-align: center;
+  font-size: 13px;
+}
+.gallery-edit img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.gallery-edit button {
+  margin: 4px;
+  color: var(--deep);
+}
+.gallery-edit .remove-img {
+  background: #0009;
+  color: white;
+  padding: 5px;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  border-radius: 50%;
+}
+
 .note {
   padding: 0;
   display: grid;
@@ -357,23 +524,6 @@ function submitReport() {
   width: 100%;
   height: 230px;
   border-radius: 14px;
-}
-.samples {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-.samples button {
-  border-radius: 11px;
-  overflow: hidden;
-}
-.samples :deep(img),
-.samples :deep(.missing) {
-  width: 100%;
-  height: 68px;
-}
-.picked {
-  outline: 3px solid var(--accent);
 }
 @media (max-width: 800px) {
   .note {

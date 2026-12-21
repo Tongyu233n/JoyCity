@@ -8,8 +8,8 @@ const city = () => import('./views/CityGuide.vue')
 const community = () => import('./views/Community.vue')
 const paths: [string, string, RouteRecordRaw['component']][] = [
   ['/', '首页', Home],
-  ['/circle', '悦享圈', Home],
-  ['/search', '搜索', Home],
+  ['/circle', '悦享圈', () => import('./views/Circle.vue')],
+  ['/search', '搜索', () => import('./views/Search.vue')],
   ['/note/:id', '笔记详情', community],
   ['/write', '发笔记', community],
   ['/author/:name', '博主主页', community],
@@ -20,7 +20,7 @@ const paths: [string, string, RouteRecordRaw['component']][] = [
   ['/history', '浏览历史', account],
   ['/messages', '消息中心', account],
   ['/subscriptions', '生活订阅', account],
-  ['/bills', '生活账单', account],
+  ['/bills', '生活账单', () => import('./views/Bills.vue')],
   ['/shops', '附近商家', browse],
   ['/shop/:id', '商家详情', browse],
   ['/packages', '团购套餐', browse],
@@ -36,10 +36,10 @@ const paths: [string, string, RouteRecordRaw['component']][] = [
   ['/points', '积分商城', wallet],
   ['/news', '城市资讯', city],
   ['/article/:id', '资讯详情', city],
-  ['/services', '便民服务', city],
-  ['/explore', '城市探索', city],
-  ['/facilities', '公共设施', city],
-  ['/map', '生活地图', city],
+  ['/services', '便民服务', () => import('./views/Services.vue')],
+  ['/explore', '城市探索', () => import('./views/Itinerary.vue')],
+  ['/facilities', '公共设施', () => import('./views/Facilities.vue')],
+  ['/map', '生活地图', () => import('./views/LocalMap.vue')],
   ['/:pathMatch(.*)*', '页面不存在', () => import('./views/Missing.vue')],
 ]
 export const router = createRouter({
