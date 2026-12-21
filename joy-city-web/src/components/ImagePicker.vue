@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onBeforeUnmount } from 'vue'
 import { ImagePlus, RefreshCw, X, UploadCloud } from '@lucide/vue'
+import Photo from './Photo.vue'
 import { upload } from '../api/image'
 
 const props = defineProps<{ src?: string | null; label?: string; hint?: string; auth?: string }>()
@@ -65,7 +66,7 @@ onBeforeUnmount(() => {
       :aria-label="label || '上传图片'"
       @change="choose(($event.target as HTMLInputElement).files)"
     />
-    <img v-if="src" :src="src" alt="已选图片" />
+    <Photo v-if="src" :src="src" :priority="true" alt="已选图片" />
     <UploadCloud v-else :size="32" class="accent" />
     <div class="picker-text">
       <div class="line">

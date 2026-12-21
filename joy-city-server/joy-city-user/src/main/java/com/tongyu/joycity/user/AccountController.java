@@ -19,23 +19,32 @@ class AccountController {
     record Sms(@NotBlank @Pattern(regexp=PHONE) String phone, @NotBlank @Pattern(regexp="[0-9]{6}") String code) {}
     record Register(@NotBlank @Pattern(regexp=PHONE) String phone, @NotBlank @Pattern(regexp="[0-9]{6}") String code,
                     @NotBlank @Size(min=8,max=72) String password, @NotBlank @Size(max=180) String nickname) {}
-    record Edit(@NotBlank @Size(max=180) String nickname, @Size(max=180) String avatar) {}
+    record Edit(@NotBlank @Size(max=180) String nickname, Long avatarId,Boolean removeAvatar) {}
     record Visit(@NotBlank @Pattern(regexp="VIEW|CLICK") String kind, @Positive long targetId) {}
 
     private final AccountService service;
     private final UserMapper users;
     private final Sessions sessions;
+    private final com.tongyu.joycity.framework.Images images;
 
-    AccountController(AccountService service, UserMapper users, Sessions sessions) {
+    AccountController(AccountService service, UserMapper users, Sessions sessions, com.tongyu.joycity.framework.Images images) {
+        this.images=images;
         this.service = service;
         this.users = users;
         this.sessions = sessions;
     }
 
     @Access(PUBLIC)
+    @GetMapping("/auth/methods")
+    ApiResult<?> methods() {
+        return ApiResult.success(Map.of("smsLogin",service.smsLoginAvailable(),"registration",service.registrationAvailable()));
+    }
+
+    @Access(PUBLIC)
     @PostMapping("/auth/codes")
-    ApiResult<?> codes(@Valid @RequestBody Phone body) {
-        return ApiResult.success(Map.of("success", true, "devCode", service.send(body.phone())));
+    ApiResult<?> codes(@Valid @RequestBody Phone body, jakarta.servlet.http.HttpServletRequest request) {
+        var code=service.send(body.phone(),request.getRemoteAddr());
+        return ApiResult.success(code==null ? Map.of("success",true) : Map.of("success",true,"devCode",code));
     }
 
     @Access(PUBLIC)
@@ -69,7 +78,8 @@ class AccountController {
 
     @PatchMapping("/me")
     ApiResult<UserMapper.Profile> edit(@RequestAttribute Principal principal, @Valid @RequestBody Edit body) {
-        users.edit(principal.userId(),body.nickname().strip(),body.avatar());
+        String avatar=body.avatarId()!=null?images.owned(body.avatarId(),principal.userId(),"user"):Boolean.TRUE.equals(body.removeAvatar())?"":null;
+        users.edit(principal.userId(),body.nickname().strip(),avatar);
         return profile(principal);
     }
 

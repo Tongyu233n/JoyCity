@@ -2,6 +2,7 @@ package com.tongyu.joycity.user;
 
 import com.tongyu.joycity.common.*;
 import com.tongyu.joycity.framework.Sessions;
+import com.tongyu.joycity.framework.CityDb;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -32,14 +33,18 @@ class AccountService {
     private final StringRedisTemplate redis;
     private final BCryptPasswordEncoder encoder;
     private final boolean mockSms;
+    private final SmsGateway sms;
+    private final CityDb db;
 
-    AccountService(UserMapper users, Sessions sessions, StringRedisTemplate redis,
+    AccountService(UserMapper users, Sessions sessions, StringRedisTemplate redis, CityDb db, SmsGateway sms,
                    BCryptPasswordEncoder encoder, @Value("${joycity.mock-sms}") boolean mockSms) {
         this.users = users;
         this.sessions = sessions;
         this.redis = redis;
         this.encoder = encoder;
         this.mockSms = mockSms;
+        this.sms = sms;
+        this.db = db;
     }
 
     void limit(String key, int max, int seconds) {
@@ -47,17 +52,28 @@ class AccountService {
         if (count == null || count > max) throw new BusinessException(ErrorCode.LIMITED);
     }
 
-    String send(String phone) {
-        if (!mockSms) throw new BusinessException(ErrorCode.UNAVAILABLE, "短信通道未配置");
+    boolean smsLoginAvailable() { return !mockSms && sms.enabled(); }
+    boolean registrationAvailable() { return mockSms || sms.enabled(); }
+
+    private String otpKey(String phone) {
+        return "joycity:otp:" + (mockSms ? "register:" : "sms:") + phone;
+    }
+
+    String send(String phone, String address) {
+        if (!registrationAvailable()) throw new BusinessException(ErrorCode.UNAVAILABLE, "短信服务暂不可用");
+        limit("send-ip:" + address, 30, 300);
         limit("send:" + phone, 1, 60);
+        if (mockSms && users.findId(phone)!=null)
+            throw new BusinessException(ErrorCode.CONFLICT, "该手机号已注册，请使用密码登录");
         String code = Integer.toString(100000 + RANDOM.nextInt(900000));
-        redis.opsForValue().set("joycity:otp:" + phone, code, Duration.ofMinutes(5));
-        return code;
+        if (!mockSms) sms.send(phone,code);
+        redis.opsForValue().set(otpKey(phone), code, Duration.ofMinutes(5));
+        return mockSms ? code : null;
     }
 
     private void verify(String phone, String code) {
         limit("otp:" + phone, 5, 300);
-        if (!Long.valueOf(1).equals(redis.execute(CONSUME, List.of("joycity:otp:" + phone), code)))
+        if (!Long.valueOf(1).equals(redis.execute(CONSUME, List.of(otpKey(phone)), code)))
             throw new BusinessException(ErrorCode.INVALID, "验证码错误或已过期");
     }
 
@@ -81,14 +97,18 @@ class AccountService {
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "手机号或密码错误");
         long id = users.findId(phone);
         active(id);
+        redis.delete("joycity:limit:password:"+phone);
         return id;
     }
 
     Sessions.Session login(String phone, String password) {
-        return sessions.issue(passwordUser(phone,password));
+        long uid=passwordUser(phone,password);
+        db.checkAccess(uid,Sessions.Scope.USER);
+        return sessions.issue(uid);
     }
 
     Sessions.Session smsLogin(String phone, String code) {
+        if (!smsLoginAvailable()) throw new BusinessException(ErrorCode.FORBIDDEN, "请使用密码登录");
         verify(phone, code);
         return issue(phone);
     }
@@ -96,7 +116,7 @@ class AccountService {
     private Sessions.Session issue(String phone) {
         Long id = users.findId(phone);
         if (id == null) throw new BusinessException(ErrorCode.UNAUTHORIZED, "请先注册");
-        active(id);
+        db.checkAccess(id,Sessions.Scope.USER);
         return sessions.issue(id);
     }
 

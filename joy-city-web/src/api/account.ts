@@ -83,6 +83,8 @@ export async function request<T>(
   }
 }
 export const account = {
+  methods: () =>
+    request<{ registration: boolean; smsLogin: boolean }>('GET', '/auth/methods', undefined, false),
   code: (phone: string) =>
     request<{ success: boolean; devCode?: string }>('POST', '/auth/codes', { phone }, false),
   register: (phone: string, password: string, nickname: string, code: string) =>
@@ -93,11 +95,10 @@ export const account = {
     request<Session>('POST', '/auth/sms-login', { phone, code }, false),
   logout: () => request<{ success: boolean }>('POST', '/auth/logout'),
   me: () => request<Profile>('GET', '/me'),
-  edit: (nickname: string, avatar?: string) =>
-    request<Profile>('PATCH', '/me', { nickname, avatar }),
+  edit: (nickname: string, avatarId?: number | null) =>
+    request<Profile>('PATCH', '/me', { nickname, avatarId, removeAvatar: avatarId === null }),
   history: (page = 1, size = 20) =>
     request<{ total: number; items: Visit[] }>('GET', '/me/history?page=' + page + '&size=' + size),
-  // Only call this with actual jc_shop IDs; local preview shops are never posted to the server.
   visit: (targetId: number, kind: Visit['kind']) =>
     request<Visit>('POST', '/visits', { targetId, kind }),
 }

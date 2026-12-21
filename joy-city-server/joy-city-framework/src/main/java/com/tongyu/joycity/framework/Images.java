@@ -31,17 +31,21 @@ public class Images {
 
     public record Image(long id, String url) {}
 
-    // File identity, category and ownership come from the authenticated request.
-    @Access({USER, PLATFORM, MERCHANT, APPLICANT})
-    @PostMapping(value="/files", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
-    ApiResult<Image> upload(@RequestAttribute Principal principal, @RequestPart MultipartFile file) throws IOException {
-        String kind=switch(principal.scope()){
+    private static String folder(Principal principal) {
+        return switch (principal.scope()) {
             case USER -> "user";
             case MERCHANT -> "store";
             case PLATFORM -> "news";
             case APPLICANT -> "private";
             default -> throw new BusinessException(FORBIDDEN);
         };
+    }
+
+    // File identity, category and ownership come from the authenticated request.
+    @Access({USER, PLATFORM, MERCHANT, APPLICANT})
+    @PostMapping(value="/files", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    ApiResult<Image> upload(@RequestAttribute Principal principal, @RequestPart MultipartFile file) throws IOException {
+        String kind=folder(principal);
         require(!file.isEmpty() && file.getSize()<=5*1024*1024,INVALID,"图片大小应在 5 MB 以内");
         // Decode a bounded image, then re-encode pixels only. Original names and EXIF are discarded.
         BufferedImage image;
@@ -90,11 +94,12 @@ public class Images {
     @Access({PLATFORM, MERCHANT, APPLICANT, USER})
     @GetMapping("/files/{id}")
     ResponseEntity<Resource> preview(@PathVariable long id,@RequestAttribute Principal principal){
-        var path=db.text("SELECT path FROM jc_file WHERE id=? AND owner_id=?",id,principal.userId());
+        var path=db.text("SELECT path FROM jc_file WHERE id=? AND owner_id=? AND path LIKE ?",
+                id,principal.userId(),folder(principal)+"/%");
         if(principal.scope()==PLATFORM && path==null) {
             path=db.text("""
                 SELECT f.path FROM jc_file f WHERE id=? AND
-                (f.path LIKE 'news/%' OR EXISTS(SELECT 1 FROM jc_merchant m WHERE m.license_file_id=f.id))
+                (f.path LIKE 'news/%' OR (f.path LIKE 'private/%' AND EXISTS(SELECT 1 FROM jc_merchant m WHERE m.license_file_id=f.id)))
                 """,id);
         }
         require(path!=null,NOT_FOUND,"未找到图片");

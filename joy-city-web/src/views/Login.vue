@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from 'vue'
+import { ref, watch, onUnmounted, computed } from 'vue'
 
 import { useAuth } from '../stores/auth'
 import { useRouter } from 'vue-router'
@@ -7,6 +7,16 @@ const a = useAuth()
 const router = useRouter()
 import { account } from '../api/account'
 
+const methods = ref({ registration: false, smsLogin: false })
+const modes = computed(() => [
+  '密码登录',
+  ...(methods.value.smsLogin ? ['验证码登录'] : []),
+  ...(methods.value.registration ? ['注册'] : []),
+])
+account
+  .methods()
+  .then((result) => (methods.value = result))
+  .catch((e) => (error.value = e.message))
 const mode = ref('密码登录'),
   phone = ref(''),
   password = ref(''),
@@ -75,13 +85,15 @@ async function submit(send = false) {
     <div class="bar">
       <button
         type="button"
-        v-for="m of ['密码登录', '验证码登录', '注册']"
+        v-for="m of modes"
         class="pill"
         :class="{ active: mode === m }"
         :disabled="busy"
         @click="
           () => {
             mode = m
+            code = ''
+            dev = ''
             error = ''
           }
         "
