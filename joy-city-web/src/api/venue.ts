@@ -7,11 +7,9 @@ export interface Venue {
   city: string
   address: string
   hours: string
-  sample: boolean
 }
 export interface Catalog {
   now: string
-  playground: boolean
   venues: Venue[]
 }
 export interface Slot {
@@ -104,7 +102,12 @@ export const schedule = (shop: number, day: string) =>
 export function client(session?: Session) {
   const auth = session?.token ?? true
   const get = <T>(url: string) => request<T>('GET', url, undefined, auth)
-  const action = (url: string, body?: object, method = 'POST', headers: Record<string, string> = {}) =>
+  const action = (
+    url: string,
+    body?: object,
+    method = 'POST',
+    headers: Record<string, string> = {},
+  ) =>
     request<{ id: number; replayed: boolean }>(method, url, body, auth, {
       'Idempotency-Key': key(),
       ...headers,

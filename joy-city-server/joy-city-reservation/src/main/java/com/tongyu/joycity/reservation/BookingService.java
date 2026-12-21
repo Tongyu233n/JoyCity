@@ -15,7 +15,9 @@ public class BookingService {
     private final VenueData data;
     private final SecureRandom random = new SecureRandom();
 
-    BookingService(VenueData data) {
+    private final com.tongyu.joycity.framework.CityDb db;
+    BookingService(VenueData data,com.tongyu.joycity.framework.CityDb db) {
+        this.db=db;
         this.data = data;
     }
 
@@ -187,6 +189,7 @@ public class BookingService {
             require(changed==1,CONFLICT,"该预约已处理");
             data.jdbc().update("UPDATE jc_orders SET status='USED' WHERE id=?",id);
             data.jdbc().update("INSERT INTO jc_verification(order_id,operator_id) VALUES(?,?)",id,actor);
+            db.credit(order.user,"purchase",order.price/100,"order-"+id,"场馆核销 · "+slot.venue());
             data.audit(actor,"VENUE_VERIFY",slot.id(),"核销订单 "+id);
             data.event(slot,order.user,"VERIFIED",id,id,"入场核销成功","祝你运动愉快！");
             closeQueue(slot);

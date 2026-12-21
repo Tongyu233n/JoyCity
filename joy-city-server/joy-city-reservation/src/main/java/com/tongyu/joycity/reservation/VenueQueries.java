@@ -2,7 +2,6 @@ package com.tongyu.joycity.reservation;
 
 import java.time.*;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.tongyu.joycity.common.ErrorCode.*;
@@ -12,8 +11,8 @@ import static com.tongyu.joycity.reservation.VenueData.instant;
 @Service
 @Transactional(readOnly = true)
 class VenueQueries {
-    record Venue(long id, String name, String city, String address, String hours, boolean sample) {}
-    record Catalog(Instant now, boolean playground, List<Venue> venues) {}
+    record Venue(long id, String name, String city, String address, String hours) {}
+    record Catalog(Instant now, List<Venue> venues) {}
     record Cell(long id, long courtId, String court, Instant start, Instant end, Instant opens,
                 int price, String state, int waiting) {}
     record Schedule(Instant now, Venue venue, List<Cell> slots) {}
@@ -28,28 +27,26 @@ class VenueQueries {
                   int recovered, long recoveredCents, long netCents, int used) {}
 
     private static final String VENUES = """
-        SELECT v.id,v.name,r.name AS city,v.address,v.hours,d.audience
+        SELECT v.id,v.name,r.name AS city,v.address,v.hours
         FROM jc_shop v JOIN jc_region r ON r.id=v.region_id
         JOIN jc_merchant m ON m.id=v.merchant_id
         LEFT JOIN jc_venue_demo d ON d.shop_id=v.id
-        WHERE m.status='APPROVED' AND EXISTS (SELECT 1 FROM jc_court WHERE shop_id=v.id)
+        WHERE m.status='APPROVED' AND EXISTS (SELECT 1 FROM jc_category cat WHERE cat.id=v.category_id AND cat.name='运动场馆')
         """;
     private final VenueData data;
-    private final boolean demo;
 
-    VenueQueries(VenueData data,@Value("${joycity.venue-demo:false}") boolean demo) {
+    VenueQueries(VenueData data) {
         this.data = data;
-        this.demo = demo;
     }
 
     private List<Venue> venues(String filter, Object... args) {
         return data.jdbc().query(VENUES + filter + " ORDER BY v.id", (rs,i) ->
             new Venue(rs.getLong("id"),rs.getString("name"),rs.getString("city"),
-                    rs.getString("address"),rs.getString("hours"),rs.getString("audience")!=null), args);
+                    rs.getString("address"),rs.getString("hours")), args);
     }
 
     Catalog catalog(String city) {
-        return new Catalog(now(),demo,venues("""
+        return new Catalog(now(),venues("""
             AND v.status='OPEN' AND r.name=? AND (d.audience IS NULL OR d.audience='SAMPLE')
             """,city));
     }
