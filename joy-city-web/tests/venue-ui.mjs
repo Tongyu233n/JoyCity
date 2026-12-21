@@ -1,4 +1,4 @@
-// Opt-in. Run only against a local sample database. Creates two synthetic accounts and order history.
+import { call, loginStaff, venueShop } from './support.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { chromium } from 'playwright-core'
@@ -9,7 +9,9 @@ assert.match(
   /^http:\/\/(localhost|127\.0\.0\.1):\d+$/,
   'Set JOYCITY_API_TARGET to your loopback test instance',
 )
-const server = await preview({ preview: { port: 0, strictPort: false, host: '127.0.0.1', open: false } })
+const server = await preview({
+  preview: { port: 0, strictPort: false, host: '127.0.0.1', open: false },
+})
 const base = 'http://127.0.0.1:' + server.httpServer.address().port
 const executablePath = process.env.JOYCITY_BROWSER
 const browser = await chromium.launch(
@@ -27,13 +29,19 @@ async function make(width = 1260) {
   await p.route('https://**/*', (route) => route.abort())
   return p
 }
-const go = (p, path) => p.goto(base + '/#/' + path, { waitUntil: 'domcontentloaded' })
+const { staff, venue } = await venueShop()
+const go = (p, path) =>
+  p.goto(base + '/#/' + path + (path === 'venues' ? '?shop=' + venue.id : ''), {
+    waitUntil: 'domcontentloaded',
+  })
 const btn = (p, name) => p.getByRole('button', { name, exact: typeof name === 'string' })
 const see = (p, name) => p.locator('main').getByText(name, { exact: true }).first().waitFor()
 async function fits(p) {
   for (const width of [320, 390, 768, 1024, 1380]) {
     await p.setViewportSize({ width, height: 900 })
-    await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await p.evaluate(
+      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+    )
     assert.ok(
       await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       p.url() + ' overflow at ' + width,
@@ -59,10 +67,7 @@ try {
     desk = await make()
   await go(a, 'venues')
   await btn(a, /明天/).click()
-  // The sample flag must be present before any changes are made.
-  const catalog = await (await a.request.get(base + '/api/v1/venue/catalog?city=长春')).json()
-  assert.ok(catalog.data.playground && catalog.data.venues[0]?.sample)
-  await a.getByRole('heading', { name: catalog.data.venues[0].name }).waitFor()
+  await a.getByRole('heading', { name: venue.name }).waitFor()
   await btn(a, /18:00 .*¥/)
     .first()
     .waitFor()
@@ -91,14 +96,16 @@ try {
   await btn(b, '仅看未读').click()
   await see(b, '没有未读消息')
   await go(a, 'bills')
-  await see(a, '退款 ¥68')
+  await see(a, '+¥68')
   await go(b, 'bookings')
   await btn(b, '退订并退款').click()
   await see(b, '已退款')
   console.log('✓ 两个独立会话完成注册回跳、锁场支付、免费候补、退款顺延、站内消息与跨页账单')
-  await go(desk, 'venue-desk')
-  await btn(desk, '进入值班台').click()
-  await desk.getByLabel('营业日期').fill(new Date(Date.now() + 32 * 3600000).toISOString().slice(0, 10))
+  await loginStaff(desk, base, 'VENUE', '/merchant/slots')
+  await desk.getByLabel('当前门店').selectOption(String(venue.id))
+  await desk
+    .getByLabel('营业日期')
+    .fill(new Date(Date.now() + 32 * 3600000).toISOString().slice(0, 10))
   await desk.getByText('已退款', { exact: true }).first().waitFor()
   await btn(desk, time + ' ¥68').click()
   const check = desk.getByLabel('开放该场次')
@@ -133,6 +140,7 @@ try {
     }
   throw e
 } finally {
+  await call(staff, '/staff/logout', 'POST')
   await browser.close()
   await server.close()
 }
